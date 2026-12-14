@@ -1,0 +1,5 @@
+{
+  "name": "cekaman",
+  "private": true,
+  "workspaces": ["frontend"]
+}

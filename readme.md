@@ -1,21 +1,28 @@
-# CekAman monorepo
+# CekAman
 
-## Prerequisites
+CekAman is a progressive web app for checking Indonesian bank accounts, e-wallets, WhatsApp numbers, and suspicious domains before a transaction. Results communicate verified risk information and treat missing data as unknown, never as proof of safety.
 
-- Go 1.23 or newer
-- Node.js 20 or newer and npm
-- Docker Compose v2
+## Stack
 
-## Start local data services
+- Go 1.23+ API with `pgx/v5` and `go-redis/v9`
+- Next.js App Router, TypeScript, Tailwind CSS, Serwist PWA
+- PostgreSQL 17 as the source of truth; Redis for caching and rate limits
+- Dexie/IndexedDB for a future offline high-risk cache
 
-From the repository root, run `docker compose -f deploy/compose.yaml up -d`. PostgreSQL is available on port 5432 and Redis on port 6379. Local credentials are for development only; set `POSTGRES_PASSWORD` for a private local environment.
+## Documentation
 
-## Backend
+- `ARCHITECTURE.md`: components, lookup, privacy, and risk rules
+- `DESIGN.md`: schema and user experience
+- `SKILLS.md`: normalization and domain invariants
+- `TODO.md`: implementation queue
+- `AGENTS.md`: engineering workflow and invariants
 
-From `backend`, run `go mod download` then `go run ./cmd/api` (API implementation is added in a later Phase 1 task).
+## Local development
 
-## Frontend
+Prerequisites: Go 1.23+, Node.js 20+, npm, and Docker Compose v2.
 
-From the repository root, run `npm install --workspace frontend`, then `npm run dev --workspace frontend`.
+Start PostgreSQL and Redis from the repository root with `docker compose -f deploy/compose.yaml up -d`. PostgreSQL is exposed on port 5432 and Redis on port 6379. The default password is for local development only; set `POSTGRES_PASSWORD` for a private environment.
+
+Run the API from `backend` with `go run ./cmd/api` (initial health endpoint: `/healthz`). Run `npm install --workspace frontend` and `npm run dev --workspace frontend` from the repository root to start the PWA.
 
 Configuration examples are in `backend/.env.example`. Never commit secrets.
