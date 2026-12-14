@@ -1,69 +1,41 @@
+# CekAman Data Schema and UX Design
 
----
+## PostgreSQL schema
 
-### 5. `DESIGN.md`
+The initial schema is introduced by versioned SQL migrations. Use UUID primary keys and UTC `TIMESTAMPTZ` timestamps.
 
-```markdown
-# Database Schema & UX Design — CekAman
+### `entities`
 
-## 1. Skema Tabel Utama (PostgreSQL 17)
+- `id UUID PRIMARY KEY`
+- `entity_type`: `BANK_ACCOUNT | EWALLET | PHONE_WA | URL_DOMAIN`
+- `normalized_value TEXT NOT NULL`
+- `provider_code TEXT NULL`: known bank/e-wallet provider where explicitly selected or verified; nullable for unknown provider.
+- Unique key: `(entity_type, provider_code, normalized_value)`; migrations must handle PostgreSQL NULL uniqueness deliberately (for example `NULLS NOT DISTINCT` on PostgreSQL 15+).
+- `risk_level`: `GREEN | YELLOW | RED`; default `YELLOW`.
+- `is_trusted BOOLEAN NOT NULL DEFAULT FALSE`: explicit trusted/verified designation, never inferred from absence of reports.
+- `verified_report_count INTEGER NOT NULL DEFAULT 0`, `total_loss_reported BIGINT NOT NULL DEFAULT 0`.
+- `scam_categories TEXT[] NOT NULL DEFAULT '{}'`, `last_reported_at TIMESTAMPTZ NULL`, timestamps.
 
-### A. `entities` (Katalog Nomor Rekening, HP, E-Wallet, Domain)
-- `id (UUID PRIMARY KEY)`
-- `entity_type (VARCHAR)`: `BANK_ACCOUNT | EWALLET | PHONE_WA | URL_DOMAIN`
-- `normalized_value (VARCHAR NOT NULL)`: Nilai kanonik terindeks unik bersama `entity_type` & `provider_code`
-- `provider_code (VARCHAR NULLABLE)`: Kode bank (`BCA`, `BRI`, `MANDIRI`, `DANA`, `GOPAY`, `UNKNOWN`)
-- `reported_account_name (VARCHAR)`: Nama pemilik rekening/akun yang muncul saat transfer
-- `risk_level (VARCHAR)`: `GREEN | YELLOW | RED`
-- `verified_report_count (INT DEFAULT 0)`
-- `total_loss_reported (BIGINT DEFAULT 0)`
-- `scam_categories (TEXT[])`: Array modus (`JASTIP`, `BARANG_SECOND`, `PHISHING_APK`, `INVESTASI_BODONG`, `LOWONGAN_PALSU`)
-- `last_reported_at (TIMESTAMPTZ)`
-- `created_at (TIMESTAMPTZ)`
+### `users`
 
-### B. `scam_reports` (Laporan Warga)
-- `id (UUID PRIMARY KEY)`
-- `entity_id (UUID REFERENCES entities(id))`
-- `reporter_user_id (UUID REFERENCES users(id))`
-- `incident_date (DATE)`
-- `loss_amount (BIGINT DEFAULT 0)`
-- `scam_category (VARCHAR)`
-- `chronology (TEXT)`
-- `evidence_urls (JSONB)`: Daftar URL gambar bukti yang sudah di-blur PII-nya
-- `moderation_status (VARCHAR)`: `PENDING | APPROVED | REJECTED | DISPUTED`
-- `moderator_id (UUID NULLABLE)`
-- `moderator_note (TEXT NULLABLE)`
-- `created_at (TIMESTAMPTZ)`
+Store `google_sub` as a unique provider subject, optional email hash and encrypted phone only when needed, a reputation score, role (`USER | MODERATOR | ADMIN`), ban state, and timestamps. Secrets and plaintext credentials do not belong in this table.
 
-### C. `users` & `dispute_tickets`
-- `users`: `id`, `google_sub`, `email_hash`, `encrypted_phone`, `reputation_score (INT)`, `role (USER | MODERATOR | ADMIN)`, `is_banned (BOOLEAN)`.
-- `dispute_tickets`: `id`, `entity_id`, `claimant_name`, `claimant_contact`, `rebuttal_chronology`, `rebuttal_proof_urls (JSONB)`, `status (OPEN | RESOLVED_CLEARED | RESOLVED_UPHELD)`.
+### `scam_reports`
 
-## 2. Desain UX/UI (Zero-Distraction Search)
-- **Layar Utama (Home)**:
-  - Latar bersih dengan **1 Kotak Pencarian Besar** di tengah layar (*auto-focus*, tombol *"Tempel / Paste"* satu ketuk di dalam kotak input).
-  - Tanpa artikel berita panjang atau banner yang memperlambat *First Contentful Paint*.
-- **Layar Hasil (Result Card)**:
-  - Banner warna penuh di bagian atas kartu:
-    - **Merah Menyala**: *"WASPADA! Terindikasi Penipuan (14 Laporan Terverifikasi)"* + Total Kerugian Terlapor + Modus Utama.
-    - **Kuning Amber**: *"BELUM ADA DATA — Tetap Waspada & Gunakan Rekening Bersama"*.
-    - **Hijau Emerald**: *"TERVERIFIKASI AMAN — Akun Terdaftar Resmi"*.
-  - Galeri bukti ter-blur (hanya menampilkan bagian nominal/chat modus tanpa membocorkan nama/nomor rekening pelapor).
-  - Tombol aksi cepat: **"Bagikan Hasil ke WhatsApp"** dan **"Laporkan Nomor Ini"**.
-6. AGENTS.md (Aturan Teknis untuk AI Coding Assistant)
-Markdown
+Include entity and reporter foreign keys, incident date, nonnegative loss amount, category, chronology, private evidence object references (JSONB), status (`PENDING | APPROVED | REJECTED`), moderator id/note, and timestamps. Enforce one active report per reporter/entity with an appropriate partial unique index. Pending reports do not affect public risk aggregates.
 
+### `dispute_tickets`
 
-# AGENTS.md — Engineering Rules for CekAman
+Include entity id, claimant name/contact (private), rebuttal chronology, private proof object references, status (`OPEN | RESOLVED_CLEARED | RESOLVED_UPHELD`), and timestamps. Disputes do not delete reports.
 
-## Tech Stack & Performance Targets
-- **Backend**: Go 1.23+, gunakan `pgx/v5` untuk koneksi PostgreSQL dan `go-redis/v9` untuk caching. Endpoint `/api/v1/lookup` wajib merespons di bawah **50ms** (P95).
-- **Frontend**: Next.js App Router, gunakan **Serwist** untuk Service Worker PWA dan **Dexie.js** untuk sinkronisasi cache offline top scammers.
-- **Database**: PostgreSQL 17. Wajib membuat composite index `UNIQUE (entity_type, provider_code, normalized_value)` pada tabel `entities`.
+## Risk presentation
 
-## Security & Domain Invariants
-1. **No Raw PII Exposure**: API publik `GET /api/v1/lookup` tidak boleh pernah mengembalikan ID pelapor, nomor HP pelapor, atau gambar bukti mentah yang belum diproses oleh *redaction worker*.
-2. **Idempotent Normalization**: Fungsi `NormalizeEntity(input string)` di Go dan TypeScript harus menghasilkan output yang 100% identik untuk nomor telepon (`08xx` $\rightarrow$ `628xx`), rekening bank (hanya angka), dan domain (lowercase tanpa protokol/path).
-3. **Anti-Spam & Anti-Brigading**: Satu `reporter_user_id` hanya boleh mengirimkan maksimal **1 laporan** per `entity_id`. Laporan baru dari user dengan `reputation_score < 10` wajib berstatus `PENDING` sampai disetujui moderator.
-4. **Atomic Risk Recalculation**: Setiap perubahan `moderation_status` pada `scam_reports` wajib menghitung ulang `verified_report_count`, `total_loss_reported`, dan `risk_level` pada tabel `entities` dalam satu transaksi SQL (`pgx.Tx`).
-```
+- **RED:** approved scam reports meet the documented evidence/independent-reporter threshold.
+- **YELLOW:** no established status, only pending reports, or an active dispute suspends trusted status. Copy should say “Belum ada data terverifikasi — tetap waspada”; it must not imply safety.
+- **GREEN:** explicit trusted/verified status and no active approved scam report or suspending dispute. It means verified status within CekAman, not a guarantee of safe transactions.
+
+Public cards show counts, aggregate reported losses, and categories only when available. Evidence is not shown publicly in the initial release.
+
+## UX
+
+The home page centers on one search box and a paste action. Results use labeled status text and accessible color contrast. Search should work without a login. Reporting actions may require authentication. Avoid auto-focus on mobile if it unexpectedly opens the keyboard.

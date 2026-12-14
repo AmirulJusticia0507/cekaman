@@ -1,25 +1,21 @@
+# CekAman monorepo
 
-# CekAman — Crowdsourced Pre-Transfer Scammer & Phishing Radar (PWA)
+## Prerequisites
 
-Mesin pencari instan berbasis Progressive Web App (PWA) untuk memverifikasi reputasi nomor rekening bank, e-wallet, nomor WhatsApp, dan tautan APK/situs web dalam waktu < 3 detik sebelum melakukan transfer dana.
+- Go 1.23 or newer
+- Node.js 20 or newer and npm
+- Docker Compose v2
 
-## Fitur Utama
+## Start local data services
 
-1. **Universal Single-Box Search (< 100ms Response)**
-   - Otomatis mendeteksi tipe kueri (*auto-classifier*): Nomor Rekening Bank, Nomor HP/WhatsApp (`+62`/`08`), E-Wallet, atau URL/Domain Phishing.
-   - Menampilkan **Traffic Light Risk Score**:
-     - **HIJAU (Terverifikasi / Belum Pernah Dilaporkan & Whitelisted)**
-     - **KUNING (Belum Ada Data / Waspada Akun Baru)**
-     - **MERAH (Terindikasi Penipuan — disertai jumlah laporan, modus, & cuplikan bukti tersensor)**
-2. **Offline-First High-Risk Cache (PWA)**
-   - Menyimpan daftar *top 10.000* entitas penipu paling aktif di **IndexedDB** perangkat agar pencarian darurat tetap berjalan meski sinyal seluler di lokasi transaksi lemah.
-3. **Mekanisme Anti-Fitnah & Bukti Terverifikasi**
-   - Setiap laporan wajib melampirkan bukti mutasi transfer atau tangkapan layar percakapan yang otomatis melewati pipeline **Auto-Blur PII** (menyamarkan data sensitif pelapor) dan moderasi berjenjang sebelum mengubah status entitas menjadi Merah.
-4. **Rujukan Resmi Terintegrasi**
-   - Satu ketuk untuk meneruskan laporan ke kanal resmi pemblokiran **IASC OJK (`iasc.ojk.go.id`)** dan **CekRekening Komdigi (`cekrekening.id`)**.
+From the repository root, run `docker compose -f deploy/compose.yaml up -d`. PostgreSQL is available on port 5432 and Redis on port 6379. Local credentials are for development only; set `POSTGRES_PASSWORD` for a private local environment.
 
-## Tech Stack
+## Backend
 
-- **Backend**: Go (Golang 1.23+), Clean Architecture, Redis (Caching & Rate Limiter)
-- **Frontend**: Next.js (App Router), TypeScript, Tailwind CSS, Serwist (Service Worker), Dexie.js (IndexedDB)
-- **Database**: PostgreSQL 17 (`pg_trgm` untuk fuzzy search & `JSONB` untuk metadata bukti)
+From `backend`, run `go mod download` then `go run ./cmd/api` (API implementation is added in a later Phase 1 task).
+
+## Frontend
+
+From the repository root, run `npm install --workspace frontend`, then `npm run dev --workspace frontend`.
+
+Configuration examples are in `backend/.env.example`. Never commit secrets.

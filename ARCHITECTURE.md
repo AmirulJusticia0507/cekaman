@@ -1,55 +1,36 @@
+# CekAman System Architecture
 
-# System Architecture — CekAman
+## Overview
 
-## 1. Arsitektur Tingkat Tinggi
-
-Sistem dirancang dengan pola **Read-Heavy Optimized Modular Monolith** di Golang. Rasio pembacaan (pencarian sebelum transfer) dibanding penulisan (laporan masuk) diperkirakan 500:1, sehingga jalur pencarian diisolasi dari beban pemrosesan gambar bukti.
+CekAman is a read-heavy modular monolith. The Next.js PWA calls a Go REST API. PostgreSQL is the source of truth; Redis accelerates lookup and provides rate limiting. Evidence processing is kept out of the lookup path.
 
 ```text
-[Next.js PWA Client]
-  ├── Local IndexedDB Cache (Top 10k Active Scammers - Delta Sync)
-  └── HTTPS REST API
-       │
-       ▼
-[Golang API Edge]
-  ├── Rate Limiter & Anti-Scraping Shield (Redis Token Bucket)
-  ├── Query Normalizer (Strip spasi/tanda hubung, normalisasi +62/08, ekstrak root domain)
-  │
-  ├──► [Fast Search Engine] ──► Redis Cache ──► PostgreSQL (Hash + Trigram Index)
-  ├──► [Crowdsourced Report Pipeline] ──► Object Storage (S3/MinIO) + Async Image Redactor
-  └──► [Community & Moderator Verification Engine] ──► Risk Score Recalculator
+Next.js PWA ── HTTPS REST ── Go API
+   │                           ├── Redis cache and rate limiter
+   └── IndexedDB                ├── PostgreSQL (entities, reports, users, disputes)
+                               └── Private evidence storage / processing (Phase 2)
 ```
 
+## Lookup flow
 
+1. The client and server normalize the query using the same documented rules.
+2. The server detects one entity type. A phone-shaped value is a `PHONE_WA`; it is not assumed to belong to a specific e-wallet provider.
+3. The API checks Redis, then queries PostgreSQL using the unique entity key.
+4. An entity with no reports or trusted verification is `YELLOW` (unknown; use caution). A pending report does not make an entity `RED`.
+5. `RED` requires either two approved reports from distinct reporters or one approved report whose evidence a moderator has explicitly confirmed. `GREEN` requires an explicit trusted/verified designation, no active approved scam reports, and no open dispute that suspends that designation.
 
-2. Alur Normalisasi & Pencarian 3 Detik
-   Input Normalization (Client & Server):
+Lookup responses contain only public summary fields. They never expose reporter identities, contacts, private notes, or raw evidence. Performance goals are measured only against a named environment and workload; no latency target is a guarantee by itself.
 
-Input "0812-3456-7890" atau "+62 812 3456 7890" dinormalisasi ke format kanonik 6281234567890.
+## Reporting, moderation, and disputes
 
-Input rekening "123 456 7890" dibersihkan menjadi digit murni "1234567890".
+Report submission and moderation are authenticated workflows. Evidence is stored privately. Client masking is a convenience; server-side processing removes EXIF metadata and only reviewed/redacted derivatives may ever be made public. A reporter may have only one active report per entity. Pending reports do not contribute to public verified counts or losses.
 
-Input URL "https://undangan-nikah-apk.xyz/download?id=1" diekstrak host-nya menjadi "undangan-nikah-apk.xyz".
+When moderation status changes, report status and derived entity counters/risk are updated atomically in a database transaction. Disputes are recorded separately and may suspend a prior green designation pending review; they do not erase the report history.
 
-Lookup Priority:
+## Privacy and identity
 
-Cek IndexedDB lokal (0–15ms)
-→
-→ jika tidak ada atau butuh data terbaru, tembak GET /api/v1/lookup?q=... ke Golang (Redis hit < 5ms, PostgreSQL index hit < 20ms).
+Google OAuth identifies an account; phone verification is a separate capability and must not be represented as implemented until its provider and consent flow exist. Store only necessary identity data, protect secrets, and keep evidence and contact details out of public endpoints.
 
-Kalkulasi Skor Risiko (Deterministic Rule):
+## Offline and sharing
 
-RED (High Risk): Minimal 2 laporan terverifikasi dari akun pelapor berbeda (dengan bukti mutasi/chat valid), ATAU 1 laporan terverifikasi dengan bukti mutasi bank sah + kecocokan nama penerima.
-
-YELLOW (Caution / Unverified Report): Baru ada 1 laporan dalam antrean moderasi, atau entitas belum memiliki riwayat transaksi sama sekali di database.
-
-GREEN (Safe / Whitelisted): Entitas bisnis/merchant terverifikasi atau memiliki histori transaksi bersih terkonfirmasi tanpa laporan sengketa.
-
-3. Arsitektur Anti-Fitnah & Keamanan Hukum (UU ITE Compliance)
-   Agar platform tidak disalahgunakan untuk menjatuhkan kompetitor bisnis (review bombing / pencemaran nama baik):
-
-Identity Accountability: Pelapor wajib login (Google OAuth + verifikasi OTP WhatsApp) dan identitas pelapor dienkripsi di database (hanya dibuka untuk aparat penegak hukum jika ada permintaan resmi).
-
-Mandatory Proof: Laporan tanpa tangkapan layar bukti transfer/percakapan otomatis ditolak.
-
-Dispute / Hak Jawab Mechanism: Pemilik rekening/nomor yang merasa difitnah dapat mengajukan banding/sanggahan dengan melampirkan bukti penyelesaian transaksi atau kronologi resmi.
+The future high-risk sync endpoint sends a compact, timestamped snapshot/delta containing only fields needed for local matching. Offline results are marked with their last update time and may be stale. Open Graph result images are generated from public summary data only.

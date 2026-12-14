@@ -1,23 +1,24 @@
+# CekAman Implementation Roadmap
 
-# TODO.md — Roadmap Implementasi CekAman
+Items are executed in order. Each checkbox represents a separately reviewable task.
 
-## Phase 1: Core Search Engine & PWA Shell (Minggu 1–2)
+## Phase 1: Core Search Engine and PWA Shell
 
-- [ ] Setup monorepo (`backend` Go + `frontend` Next.js PWA dengan Serwist + PostgreSQL 17 + Redis).
-- [ ] Implementasi library `normalizer` identik di Go dan TypeScript beserta unit test (rekening, HP/WA, e-wallet, domain/APK).
-- [ ] Migrasi database `entities`, `scam_reports`, `users`, `dispute_tickets`.
-- [ ] Bangun halaman utama Next.js: kotak pencarian tunggal dengan tombol *One-Tap Paste* dan kartu hasil *Traffic Light* (Merah/Kuning/Hijau).
-- [ ] Implementasi endpoint `GET /api/v1/lookup` dengan Redis caching dan rate limiting.
+- [ ] Set up the monorepo (`backend` Go, `frontend` Next.js PWA with Serwist, PostgreSQL 17, and Redis).
+- [ ] Implement identical Go and TypeScript normalizers, with unit tests for bank accounts, phone/WhatsApp, e-wallet provider input, and domains/URLs.
+- [ ] Add PostgreSQL migrations for `entities`, `users`, `scam_reports`, and `dispute_tickets`.
+- [ ] Build the Next.js home page with a single search box, one-tap paste, and a traffic-light result card.
+- [ ] Implement `GET /api/v1/lookup` with Redis caching and rate limiting.
 
-## Phase 2: Crowdsourced Reporting & Privacy Pipeline (Minggu 3–4)
+## Phase 2: Crowdsourced Reporting and Privacy Pipeline
 
-- [ ] Integrasi Google OAuth2 untuk pelapor dan moderasi.
-- [ ] Bangun fitur *Client-Side Canvas Blur Tool* di Next.js agar pelapor bisa menyensor nama/rekening pribadinya pada bukti transfer/chat sebelum upload.
-- [ ] Implementasi endpoint `POST /api/v1/reports` + EXIF metadata stripper di Golang.
-- [ ] Bangun dashboard Moderator untuk verifikasi laporan (`APPROVED` / `REJECTED`) dan pembaruan otomatis `risk_level` entitas.
+- [ ] Integrate Google OAuth2 for reporters and moderators.
+- [ ] Build a client-side canvas blur tool so reporters can mask personal names/account numbers in evidence before upload.
+- [ ] Implement `POST /api/v1/reports` and server-side EXIF metadata stripping in Go.
+- [ ] Build a moderator dashboard for approving/rejecting reports and atomically recalculating entity risk.
 
-## Phase 3: Offline Sync, Anti-Fitnah & Viral Loop (Minggu 5–6)
+## Phase 3: Offline Sync, Right of Reply, and Sharing
 
-- [ ] Implementasi *Offline High-Risk Sync* ke IndexedDB (Dexie.js) agar pencarian tetap berjalan saat offline/sinyal lemah.
-- [ ] Bangun fitur *Dynamic OpenGraph Image Generator* di Next.js agar saat tautan hasil cek dibagikan ke WhatsApp, muncul preview status aman/bahaya secara otomatis.
-- [ ] Tambahkan formulir *Hak Jawab / Sanggahan* (`dispute_tickets`) dan tautan rujukan langsung ke `iasc.ojk.go.id` serta `cekrekening.id`.
+- [ ] Implement offline high-risk sync to IndexedDB (Dexie.js) for searches without connectivity or with weak signal.
+- [ ] Build dynamic Open Graph images in Next.js so shared result links show the current risk status.
+- [ ] Add a right-of-reply/dispute form (`dispute_tickets`) and direct references to `iasc.ojk.go.id` and `cekrekening.id`.

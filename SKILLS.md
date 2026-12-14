@@ -1,17 +1,17 @@
+# CekAman Domain Rules
 
-# SKILLS.md — Domain & Technical Capabilities
+## Entity detection and normalization
 
-## 1. Entity Auto-Detection & Normalization Skill
+- Inputs beginning with HTTP(S), or clearly containing a hostname, are treated as URL/domain candidates. Parse with URL rules, lowercase the hostname, remove a trailing dot, and omit scheme, credentials, port, path, query, and fragment. Reject malformed hostnames rather than silently guessing.
+- Phone inputs beginning with `08`, `628`, or `+62` are classified as `PHONE_WA` when they contain a valid Indonesian phone length after formatting characters are removed. Canonical form uses `62` and digits only (`0812…` becomes `62812…`).
+- Phone-shaped inputs are not automatically classified as e-wallets. E-wallets are `EWALLET` only when a provider is explicitly selected/known; the provider code remains part of the entity key.
+- Other numeric inputs of 8–16 digits are `BANK_ACCOUNT`; canonical form is digits only. Do not infer a bank provider from the number alone.
+- Go and TypeScript implementations share fixtures and return the same type, provider, and canonical value for each input.
 
-- Mendeteksi otomatis jenis input pengguna tanpa memaksa pengguna memilih dropdown lebih dulu:
-  - diawali `http://`, `https://`, atau mengandung TLD (`.com`, `.xyz`, `.apk`, `.id`, `.vip`) $\rightarrow$ `URL_DOMAIN`.
-  - diawali `08`, `628`, `+62` dengan panjang 10–14 digit $\rightarrow$ `PHONE_WA` sekaligus kandidat `EWALLET` (DANA/OVO/GoPay/ShopeePay).
-  - deretan angka 8–16 digit lainnya $\rightarrow$ `BANK_ACCOUNT`.
+## Evidence privacy
 
-## 2. Evidence Privacy Redaction Pipeline Skill
+Canvas masking is client-side assistance, not a trust boundary. Server processing strips EXIF metadata. Evidence remains private by default; only a moderator-reviewed, redacted derivative may be exposed in a future public feature.
 
-- Sebelum gambar bukti disimpan ke storage publik, worker Golang (`image` / `disintegration` atau integrasi OCR) memproses metadata EXIF (menghapus GPS & info perangkat) serta menerapkan masker blur pada area sensitif yang ditandai pengguna di canvas Next.js sebelum unggah (*client-side blur brush* + *server-side EXIF strip*).
+## Offline high-risk data
 
-## 3. Offline Delta-Sync PWA Skill
-
-- Endpoint `GET /api/v1/sync/high-risk?since=<timestamp>` mengirimkan daftar ringkas hash/nilai kanonik entitas berstatus `RED` terbaru dalam format kompak agar Service Worker Next.js dapat memperbarui IndexedDB di latar belakang tanpa menguras kuota pengguna.
+Future sync returns a bounded timestamped snapshot/delta with only the fields required for local matching. Cached results show their freshness time. No full reporter details or evidence are synchronized.
