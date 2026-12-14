@@ -1,0 +1,14 @@
+[
+  {"input":"0812-3456-7890","expected":{"entityType":"PHONE_WA","normalizedValue":"6281234567890"}},
+  {"input":"+62 812 3456 7890","expected":{"entityType":"PHONE_WA","normalizedValue":"6281234567890"}},
+  {"input":"0812 3456 7890","provider":"DANA","expected":{"entityType":"EWALLET","normalizedValue":"6281234567890","providerCode":"DANA"}},
+  {"input":"123 456 7890","expected":{"entityType":"BANK_ACCOUNT","normalizedValue":"1234567890"}},
+  {"input":"123 456 7890","provider":"BCA","expected":{"entityType":"BANK_ACCOUNT","normalizedValue":"1234567890","providerCode":"BCA"}},
+  {"input":"https://Undangan-Nikah-APK.xyz/download?id=1","expected":{"entityType":"URL_DOMAIN","normalizedValue":"undangan-nikah-apk.xyz"}},
+  {"input":"example.com.","expected":{"entityType":"URL_DOMAIN","normalizedValue":"example.com"}},
+  {"input":"https://user:pass@example.com/path","expected":null},
+  {"input":"not a query","expected":null},
+  {"input":"0812 3456 7890","provider":"bad provider","expected":null},
+  {"input":"0812 3456 7890","provider":"UNKNOWN","expected":null},
+  {"input":"1234567","expected":null}
+]

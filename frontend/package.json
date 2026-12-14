@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsc --module commonjs --target ES2020 --lib ES2020,DOM --strict --skipLibCheck --outDir .test-build src/lib/normalizer/index.ts && node --test tests/normalizer.test.cjs"
   },
   "dependencies": {
     "@serwist/next": "^9.0.12",
