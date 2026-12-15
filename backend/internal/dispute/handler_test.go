@@ -5,8 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"image"
+	"image/color"
+	"image/png"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -28,6 +33,19 @@ func (s *stubStore) CreateDispute(_ context.Context, input CreateInput) (Created
 type stubLimiter struct {
 	allowed bool
 	err     error
+}
+
+type stubEvidenceStore struct {
+	saved int
+	data  []byte
+	ext   string
+}
+
+func (s *stubEvidenceStore) SavePrivate(data []byte, ext string) (string, error) {
+	s.saved++
+	s.data = append([]byte(nil), data...)
+	s.ext = ext
+	return "private://evidence/test" + ext, nil
 }
 
 func (l *stubLimiter) Allow(context.Context, string, int, time.Duration) (bool, error) {
@@ -73,6 +91,55 @@ func TestCreateDisputeSuccess(t *testing.T) {
 	}
 }
 
+func TestCreateDisputeAcceptsOptionalPrivateImageUpload(t *testing.T) {
+	store := &stubStore{ticket: CreatedTicket{TicketID: "ticket-1", Status: "OPEN"}}
+	uploads := &stubEvidenceStore{}
+	h := NewHandler(store, &stubLimiter{allowed: true}, 10, time.Minute)
+	h.SetEvidenceStore(uploads)
+
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	fields := map[string]string{
+		"query": "081234567890", "claimantName": "Budi", "claimantContact": "budi@example.id",
+		"rebuttalChronology": "Klarifikasi transaksi dan bukti terlampir.",
+	}
+	for name, value := range fields {
+		if err := writer.WriteField(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	filePart, err := writer.CreateFormFile("proofEvidence", "receipt.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pngData bytes.Buffer
+	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
+	img.Set(0, 0, color.NRGBA{R: 80, G: 120, B: 160, A: 255})
+	if err := png.Encode(&pngData, img); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := filePart.Write(pngData.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/disputes", &body)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	res := httptest.NewRecorder()
+	h.ServeHTTP(res, req)
+	if res.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", res.Code, res.Body.String())
+	}
+	if uploads.saved != 1 || uploads.ext != ".png" || len(uploads.data) == 0 {
+		t.Fatalf("uploaded evidence was not privately sanitized and saved: %+v", uploads)
+	}
+	if len(store.lastInput.RebuttalProofURLs) != 1 || !strings.HasPrefix(store.lastInput.RebuttalProofURLs[0], "private://evidence/") {
+		t.Fatalf("private upload reference not attached to dispute: %+v", store.lastInput.RebuttalProofURLs)
+	}
+}
+
 func TestCreateDisputeValidationAndErrors(t *testing.T) {
 	h := NewHandler(&stubStore{}, &stubLimiter{allowed: true}, 10, time.Minute)
 
@@ -92,6 +159,18 @@ func TestCreateDisputeValidationAndErrors(t *testing.T) {
 	h.ServeHTTP(res, httptest.NewRequest(http.MethodPost, "/api/v1/disputes", bytes.NewBufferString(`{"query":"081234567890","claimantName":"A","claimantContact":"B","rebuttalChronology":"C","rebuttalProofUrls":["ftp://bad.example/1.png"]}`)))
 	if res.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for invalid proof URL, got %d", res.Code)
+	}
+
+	res = httptest.NewRecorder()
+	h.ServeHTTP(res, httptest.NewRequest(http.MethodPost, "/api/v1/disputes", bytes.NewBufferString(`{"query":"081234567890","claimantName":"A","claimantContact":"B","rebuttalChronology":"C","rebuttalProofUrls":["https://127.0.0.1/1.png"]}`)))
+	if res.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for IP literal proof URL, got %d", res.Code)
+	}
+
+	res = httptest.NewRecorder()
+	h.ServeHTTP(res, httptest.NewRequest(http.MethodPost, "/api/v1/disputes", bytes.NewBufferString(`{"query":"081234567890","claimantName":"A","claimantContact":"B","rebuttalChronology":"C","rebuttalProofUrls":["https://example.com/1.png"],"website":"http://spam.bot"}`)))
+	if res.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for honeypot field, got %d", res.Code)
 	}
 
 	hLimited := NewHandler(&stubStore{}, &stubLimiter{allowed: false}, 10, time.Minute)

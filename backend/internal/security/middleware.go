@@ -13,9 +13,21 @@ func Wrap(next http.Handler, frontendURL string) http.Handler {
 	allowedOrigin := normalizeOrigin(frontendURL)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if rec := recover(); rec != nil {
+				w.Header().Set("Content-Type", "application/json; charset=utf-8")
+				w.WriteHeader(http.StatusInternalServerError)
+				_ = json.NewEncoder(w).Encode(map[string]string{
+					"error":   "internal_error",
+					"message": "An unexpected error occurred",
+				})
+			}
+		}()
+
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
 
 		if isUnsafeMethod(r.Method) && allowedOrigin != "" {
 			if !sameOriginRequest(r, allowedOrigin) {

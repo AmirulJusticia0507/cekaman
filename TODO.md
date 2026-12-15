@@ -26,3 +26,7 @@ Items are executed in order. Each checkbox represents a separately reviewable ta
 ## Phase 4: Online Threat Checks
 
 - [x] Add optional Google Web Risk lookups for domains, clearly separate threat intelligence from community report risk, and document safe email assessment limitations.
+
+## Phase 5: Dispute Evidence Upload
+
+- [x] Allow optional JPG/PNG proof uploads in right-of-reply submissions, sanitize metadata server-side, and keep uploaded files private.

@@ -26,6 +26,9 @@ func TestSecurityHeadersAndOriginCheck(t *testing.T) {
 	if res.Header().Get("X-Frame-Options") != "DENY" {
 		t.Fatalf("missing X-Frame-Options header")
 	}
+	if res.Header().Get("Content-Security-Policy") == "" {
+		t.Fatalf("missing Content-Security-Policy header")
+	}
 
 	// Same-origin POST should succeed.
 	reqSame := httptest.NewRequest(http.MethodPost, "/api/v1/reports", nil)

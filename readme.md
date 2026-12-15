@@ -4,6 +4,8 @@ CekAman is a progressive web app for checking Indonesian bank accounts, e-wallet
 
 The `/laporkan` page includes an in-browser evidence masking tool and report form. The source image stays on the device; only the new redacted PNG is sent with an authenticated report.
 
+The `/sanggah` form accepts proof links or optional JPG/PNG uploads. Uploaded proof images have metadata stripped on the server and are stored in the private evidence directory.
+
 ## Stack
 
 - Go 1.23+ API with `pgx/v5` and `go-redis/v9`

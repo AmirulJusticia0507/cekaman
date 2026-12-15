@@ -24,6 +24,9 @@ export default function DisputeForm({
   const [claimantContact, setClaimantContact] = useState('');
   const [rebuttalChronology, setRebuttalChronology] = useState('');
   const [proofUrlsText, setProofUrlsText] = useState('');
+  const [evidenceFiles, setEvidenceFiles] = useState<File[]>([]);
+  const [evidenceInputKey, setEvidenceInputKey] = useState(0);
+  const [website, setWebsite] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [ticket, setTicket] = useState<DisputeTicketResponse | null>(null);
@@ -38,27 +41,43 @@ export default function DisputeForm({
       .map((item) => item.trim())
       .filter(Boolean);
 
-    if (rebuttalProofUrls.length === 0) {
-      setError('Masukkan minimal 1 tautan bukti klarifikasi (https://...).');
+    if (rebuttalProofUrls.length === 0 && evidenceFiles.length === 0) {
+      setError('Tambahkan tautan bukti atau unggah minimal satu gambar bukti.');
+      return;
+    }
+    if (rebuttalProofUrls.length + evidenceFiles.length > 5) {
+      setError('Maksimal 5 bukti gabungan berupa tautan dan gambar.');
       return;
     }
 
     setSubmitting(true);
     try {
+      const requestBody: Record<string, string | string[]> = {
+        query: query.trim(),
+        provider: provider.trim(),
+        claimantName: claimantName.trim(),
+        claimantContact: claimantContact.trim(),
+        rebuttalChronology: rebuttalChronology.trim(),
+        rebuttalProofUrls,
+        website,
+      };
+      let body: BodyInit;
+      const headers: Record<string, string> = { Accept: 'application/json' };
+      if (evidenceFiles.length > 0) {
+        const formData = new FormData();
+        for (const [name, value] of Object.entries(requestBody)) {
+          formData.append(name, Array.isArray(value) ? value.join('\n') : value);
+        }
+        for (const file of evidenceFiles) formData.append('proofEvidence', file, file.name);
+        body = formData;
+      } else {
+        headers['Content-Type'] = 'application/json';
+        body = JSON.stringify(requestBody);
+      }
       const response = await fetch('/api/v1/disputes', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({
-          query: query.trim(),
-          provider: provider.trim(),
-          claimantName: claimantName.trim(),
-          claimantContact: claimantContact.trim(),
-          rebuttalChronology: rebuttalChronology.trim(),
-          rebuttalProofUrls,
-        }),
+        headers,
+        body,
       });
 
       const data = (await response.json().catch(() => ({}))) as Partial<DisputeTicketResponse> & {
@@ -74,6 +93,8 @@ export default function DisputeForm({
       setTicket(data as DisputeTicketResponse);
       setRebuttalChronology('');
       setProofUrlsText('');
+      setEvidenceFiles([]);
+      setEvidenceInputKey((current) => current + 1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Terjadi kendala saat mengirim hak jawab.');
     } finally {
@@ -141,14 +162,61 @@ export default function DisputeForm({
       </div>
 
       <div className="field">
-        <label htmlFor="proof-urls">Tautan bukti klarifikasi (1 tautan per baris)</label>
+        <label htmlFor="proof-urls">Tautan bukti klarifikasi (opsional jika mengunggah)</label>
         <textarea
           id="proof-urls"
           rows={3}
           value={proofUrlsText}
           onChange={(event) => setProofUrlsText(event.target.value)}
-          placeholder="https://contoh.id/bukti-klarifikasi.pdf"
-          required
+          placeholder="https://contoh.id/bukti-klarifikasi (1 tautan per baris)"
+        />
+      </div>
+
+      <div className="field">
+        <label htmlFor="proof-evidence">Atau unggah gambar bukti (opsional)</label>
+        <input
+          key={evidenceInputKey}
+          id="proof-evidence"
+          type="file"
+          accept="image/jpeg,image/png"
+          multiple
+          onChange={(event) => {
+            const selected = Array.from(event.currentTarget.files ?? []);
+            if (selected.length > 3) {
+              setEvidenceFiles([]);
+              setError('Pilih maksimal 3 gambar bukti.');
+              event.currentTarget.value = '';
+              return;
+            }
+            if (selected.some((file) => file.size > 10 * 1024 * 1024)) {
+              setEvidenceFiles([]);
+              setError('Setiap gambar bukti maksimal 10 MB.');
+              event.currentTarget.value = '';
+              return;
+            }
+            if (selected.reduce((total, file) => total + file.size, 0) > 24 * 1024 * 1024) {
+              setEvidenceFiles([]);
+              setError('Ukuran gabungan gambar bukti maksimal 24 MB.');
+              event.currentTarget.value = '';
+              return;
+            }
+            setError('');
+            setEvidenceFiles(selected);
+          }}
+        />
+        <p className="evidence-note">Format JPG atau PNG, maksimal 3 gambar (10 MB per gambar). Metadata gambar akan dibersihkan dan file disimpan privat.</p>
+        {evidenceFiles.length > 0 && <p className="evidence-note">Dipilih: {evidenceFiles.map((file) => file.name).join(', ')}</p>}
+      </div>
+
+      <div className="sr-only" aria-hidden="true">
+        <label htmlFor="dispute-website">Situs web</label>
+        <input
+          id="dispute-website"
+          name="website"
+          tabIndex={-1}
+          autoComplete="off"
+          value={website}
+          onChange={(event) => setWebsite(event.target.value)}
         />
       </div>
 

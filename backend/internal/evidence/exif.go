@@ -102,3 +102,19 @@ func (s *LocalStore) SavePrivate(sanitized []byte, ext string) (string, error) {
 	}
 	return "private://evidence/" + name, nil
 }
+
+func (s *LocalStore) DeletePrivate(privateURL string) error {
+	const prefix = "private://evidence/"
+	if !strings.HasPrefix(privateURL, prefix) {
+		return errors.New("invalid private evidence reference")
+	}
+	name := strings.TrimPrefix(privateURL, prefix)
+	if name == "" || filepath.Base(name) != name || (filepath.Ext(name) != ".jpg" && filepath.Ext(name) != ".png") {
+		return errors.New("invalid private evidence filename")
+	}
+	err := os.Remove(filepath.Join(s.dir, name))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
+}
