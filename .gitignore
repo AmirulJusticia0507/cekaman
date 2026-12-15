@@ -13,3 +13,4 @@ Thumbs.db
 frontend/public/sw.js
 frontend/.test-build
 *.tsbuildinfo
+.vercel
