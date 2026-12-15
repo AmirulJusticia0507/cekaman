@@ -119,8 +119,7 @@ export async function GET(request: NextRequest) {
           }}
         >
           <div style={{ fontSize: 18, fontWeight: 700, color: '#687a71', letterSpacing: '0.08em' }}>
-            {entityLabel}
-            {summary?.providerCode ? ` · ${summary.providerCode}` : ''}
+            {`${entityLabel}${summary?.providerCode ? ` · ${summary.providerCode}` : ''}`}
           </div>
           <div style={{ fontSize: 52, fontWeight: 800, letterSpacing: '-0.03em', wordBreak: 'break-all' }}>
             {valueText}
