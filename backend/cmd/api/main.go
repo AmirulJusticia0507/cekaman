@@ -25,7 +25,10 @@ import (
 
 func main() {
 	addr := env("API_ADDR", ":8080")
-	databaseURL := env("DATABASE_URL", "postgres://cekaman:cekaman_local@localhost:5432/cekaman?sslmode=disable")
+	databaseURL := env("DATABASE_URL", "")
+	if databaseURL == "" {
+		log.Fatal("DATABASE_URL is required; set it in backend/.env or the process environment")
+	}
 	redisURL := env("REDIS_URL", "redis://localhost:6379/0")
 
 	pool, err := pgxpool.New(context.Background(), databaseURL)

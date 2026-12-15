@@ -25,11 +25,11 @@ The `/sanggah` form accepts proof links or optional JPG/PNG uploads. Uploaded pr
 
 Prerequisites: Go 1.23+, Node.js 20+, npm, and Docker Compose v2.
 
-Start PostgreSQL and Redis from the repository root with `docker compose -f deploy/compose.yaml up -d`. PostgreSQL is exposed on port 5432 and Redis on port 6379. The default password is for local development only; set `POSTGRES_PASSWORD` for a private environment.
+Before starting the local services, copy `.env.example` to `.env` in the repository root and set `POSTGRES_PASSWORD` to a password you choose for local development. In PowerShell use `Copy-Item .env.example .env`; in Command Prompt use `copy .env.example .env`. Then start PostgreSQL and Redis with `docker compose -f deploy/compose.yaml up -d`. PostgreSQL is exposed on `localhost:5437` and Redis on `localhost:6380`.
 
 From the repository root, run `npm run dev:backend` to start the Go API (`/healthz`, `/readyz`, and `GET /api/v1/lookup`). The command loads `backend/.env` when present. Run `npm install --workspace frontend` and `npm run dev --workspace frontend` to start the PWA; Next.js proxies API requests to `API_URL` (default `http://localhost:8080`). Start PostgreSQL and Redis first with the Docker Compose command above.
 
-Configuration examples are in `backend/.env.example` and `frontend/.env.example`. Copy `backend/.env.example` to `backend/.env`; `npm run dev:backend` loads it automatically. For multi-instance deployments, set a random stable `CACHE_KEY_SECRET`; set `TRUSTED_PROXY_CIDRS` only to the CIDRs of controlled reverse proxies. Never commit secrets.
+Configuration examples are in `.env.example`, `backend/.env.example`, and `frontend/.env.example`. Copy `backend/.env.example` to `backend/.env` and set `DATABASE_URL` to use the same password as the repository root `.env`; `npm run dev:backend` loads it automatically. For multi-instance deployments, set a random stable `CACHE_KEY_SECRET`; set `TRUSTED_PROXY_CIDRS` only to the CIDRs of controlled reverse proxies. Never commit secrets.
 
 To enable Google sign-in, create an OAuth 2.0 web client and register the exact value of `GOOGLE_REDIRECT_URL` (local default: `http://localhost:8080/auth/google/callback`). Set the client ID and secret in the backend environment, and set `FRONTEND_URL` to the web app origin (local default: `http://localhost:3000`). For HTTPS deployments, set `COOKIE_SECURE=true`.
 

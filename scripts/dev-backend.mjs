@@ -32,7 +32,7 @@ try {
   }
 } catch (error) {
   if (error.code !== "ENOENT") throw error;
-  console.warn("backend/.env not found; using environment variables and Go defaults.");
+  console.warn("backend/.env not found; using process environment. Set DATABASE_URL before starting the API.");
 }
 
 const child = spawn("go", ["run", "./cmd/api"], {
