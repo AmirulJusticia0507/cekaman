@@ -18,7 +18,7 @@
 
 ## Domain and privacy invariants
 
-- An entity with no reports or no authoritative verification is `YELLOW` (unknown/caution), never `GREEN` merely because no report exists. `GREEN` requires an explicit trusted/verified status and no active approved scam reports.
+- An entity with no reports or no authoritative verification is `YELLOW` (unknown/caution), never `GREEN` merely because no report exists. `GREEN` requires an explicit trusted/verified status and no pending or approved scam reports or open disputes.
 - `RED` is derived only from approved reports: at least two distinct reporters, or one approved report with a moderator-confirmed valid proof. Pending reports must not turn an entity red.
 - Public lookup responses must not expose reporter identity/contact, raw evidence, or private moderation notes. Evidence is private until reviewed and redacted.
 - Normalize equivalent inputs identically in Go and TypeScript. Detect a phone number as `PHONE_WA`; do not infer a particular e-wallet without an explicit provider. Provider is nullable and participates in entity uniqueness.

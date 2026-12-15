@@ -31,8 +31,8 @@ Include entity id, claimant name/contact (private), rebuttal chronology, private
 ## Risk presentation
 
 - **RED:** approved scam reports meet the documented evidence/independent-reporter threshold.
-- **YELLOW:** no established status, only pending reports, or an active dispute suspends trusted status. Copy should say “Belum ada data terverifikasi — tetap waspada”; it must not imply safety.
-- **GREEN:** explicit trusted/verified status and no active approved scam report or suspending dispute. It means verified status within CekAman, not a guarantee of safe transactions.
+- **YELLOW:** no established status, only pending reports, or an active dispute suspends trusted status. Pending reports also suspend a prior green status. Copy should say “Belum ada data terverifikasi — tetap waspada”; it must not imply safety.
+- **GREEN:** explicit trusted/verified status and no pending or approved scam report or suspending dispute. It means verified status within CekAman, not a guarantee of safe transactions.
 
 Public cards show counts, aggregate reported losses, and categories only when available. Evidence is not shown publicly in the initial release.
 

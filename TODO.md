@@ -6,7 +6,7 @@ Items are executed in order. Each checkbox represents a separately reviewable ta
 
 - [x] Set up the monorepo (`backend` Go, `frontend` Next.js PWA with Serwist, PostgreSQL 17, and Redis).
 - [x] Implement identical Go and TypeScript normalizers, with unit tests for bank accounts, phone/WhatsApp, e-wallet provider input, and domains/URLs.
-- [ ] Add PostgreSQL migrations for `entities`, `users`, `scam_reports`, and `dispute_tickets`.
+- [x] Add PostgreSQL migrations for `entities`, `users`, `scam_reports`, and `dispute_tickets`.
 - [ ] Build the Next.js home page with a single search box, one-tap paste, and a traffic-light result card.
 - [ ] Implement `GET /api/v1/lookup` with Redis caching and rate limiting.
 

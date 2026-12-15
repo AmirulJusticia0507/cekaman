@@ -17,7 +17,7 @@ Next.js PWA ── HTTPS REST ── Go API
 2. The server detects one entity type. A phone-shaped value is a `PHONE_WA`; it is not assumed to belong to a specific e-wallet provider.
 3. The API checks Redis, then queries PostgreSQL using the unique entity key.
 4. An entity with no reports or trusted verification is `YELLOW` (unknown; use caution). A pending report does not make an entity `RED`.
-5. `RED` requires either two approved reports from distinct reporters or one approved report whose evidence a moderator has explicitly confirmed. `GREEN` requires an explicit trusted/verified designation, no active approved scam reports, and no open dispute that suspends that designation.
+5. `RED` requires either two approved reports from distinct reporters or one approved report whose evidence a moderator has explicitly confirmed. `GREEN` requires an explicit trusted/verified designation, no pending or approved scam reports, and no open dispute that suspends that designation.
 
 Lookup responses contain only public summary fields. They never expose reporter identities, contacts, private notes, or raw evidence. Performance goals are measured only against a named environment and workload; no latency target is a guarantee by itself.
 
