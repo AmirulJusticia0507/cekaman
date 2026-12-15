@@ -2,6 +2,9 @@
   "name": "cekaman",
   "private": true,
   "workspaces": ["frontend"],
+  "scripts": {
+    "dev:backend": "node scripts/dev-backend.mjs"
+  },
   "overrides": {
     "postcss": "^8.5.23"
   }
