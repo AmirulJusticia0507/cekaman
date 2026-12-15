@@ -23,6 +23,6 @@ Prerequisites: Go 1.23+, Node.js 20+, npm, and Docker Compose v2.
 
 Start PostgreSQL and Redis from the repository root with `docker compose -f deploy/compose.yaml up -d`. PostgreSQL is exposed on port 5432 and Redis on port 6379. The default password is for local development only; set `POSTGRES_PASSWORD` for a private environment.
 
-Run the API from `backend` with `go run ./cmd/api` (initial health endpoint: `/healthz`). Run `npm install --workspace frontend` and `npm run dev --workspace frontend` from the repository root to start the PWA.
+Run the API from `backend` with `go run ./cmd/api` (`/healthz`, `/readyz`, and `GET /api/v1/lookup`). Run `npm install --workspace frontend` and `npm run dev --workspace frontend` from the repository root to start the PWA; Next.js proxies API requests to `API_URL` (default `http://localhost:8080`).
 
-Configuration examples are in `backend/.env.example`. Never commit secrets.
+Configuration examples are in `backend/.env.example` and `frontend/.env.example`. Export those values in your shell or load them with your preferred local environment tool. For multi-instance deployments, set a random stable `CACHE_KEY_SECRET`; set `TRUSTED_PROXY_CIDRS` only to the CIDRs of controlled reverse proxies. Never commit secrets.

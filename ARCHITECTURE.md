@@ -19,7 +19,9 @@ Next.js PWA ── HTTPS REST ── Go API
 4. An entity with no reports or trusted verification is `YELLOW` (unknown; use caution). A pending report does not make an entity `RED`.
 5. `RED` requires either two approved reports from distinct reporters or one approved report whose evidence a moderator has explicitly confirmed. `GREEN` requires an explicit trusted/verified designation, no pending or approved scam reports, and no open dispute that suspends that designation.
 
-Lookup responses contain only public summary fields. They never expose reporter identities, contacts, private notes, or raw evidence. Performance goals are measured only against a named environment and workload; no latency target is a guarantee by itself.
+Lookup responses contain only public summary fields. They never expose reporter identities, contacts, private notes, or raw evidence. The Go endpoint uses Redis for a 60-request/minute per-client limit and a short-lived result cache (30 seconds for known entities, 15 seconds for unknown entities). Cache keys are HMACs; cache values contain only public result aggregates. Configure a stable `CACHE_KEY_SECRET` when running multiple API replicas. Cache failures do not block database lookups; rate-limit failures fail closed.
+
+The frontend proxies `/api/v1/*` to `API_URL` (default `http://localhost:8080`). Rate limiting trusts `X-Forwarded-For` only when the direct peer is in `TRUSTED_PROXY_CIDRS`. Configure only controlled proxies and ensure they append/sanitize the forwarded chain. Without a trusted proxy, the API uses the direct peer address. Performance goals are measured only against a named environment and workload; no latency target is a guarantee by itself.
 
 ## Reporting, moderation, and disputes
 
