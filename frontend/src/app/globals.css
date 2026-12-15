@@ -114,7 +114,7 @@ h1 { margin: 0; font-size: clamp(42px, 7vw, 68px); line-height: 1.04; letter-spa
 .report-success h2 { margin: 0 0 6px; color: var(--green); font-size: 17px; }
 .report-success p { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .spinner { width: 17px; height: 17px; border: 2px solid #ffffff77; border-top-color: white; border-radius: 50%; animation: spin .7s linear infinite; }
-.site-footer { width: min(100%, 1040px); margin: 0 auto; padding: 22px 0 8px; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(240px, 1fr) auto auto; align-items: start; gap: 36px; color: var(--muted); font-size: 12px; }
+.site-footer { width: min(100%, 700px); margin: 0 auto; padding: 22px 0 8px; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(220px, 1fr) auto auto; align-items: start; gap: 28px; color: var(--muted); font-size: 12px; }
 .footer-note strong { color: var(--ink); font-size: 13px; }
 .footer-note p { max-width: 360px; margin: 7px 0 0; line-height: 1.6; }
 .footer-links { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
