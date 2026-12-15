@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/AmirulJusticia0507/cekaman/backend/internal/dispute"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/lookup"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/ratelimit"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/store"
@@ -43,9 +44,11 @@ func main() {
 		log.Fatalf("configure trusted proxy CIDRs: %v", err)
 	}
 	syncHandler := syncapi.NewHandler(pgStore, limiter, 30, time.Minute)
+	disputeHandler := dispute.NewHandler(pgStore, limiter, 10, time.Minute)
 	mux := http.NewServeMux()
 	mux.Handle("GET /api/v1/lookup", lookupHandler)
 	mux.Handle("GET /api/v1/sync/high-risk", syncHandler)
+	mux.Handle("POST /api/v1/disputes", disputeHandler)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
@@ -64,6 +67,7 @@ func main() {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_, _ = w.Write([]byte(`{"status":"ready"}`))
 	})
+	registerAuthRoutes(mux, pool, redisClient, cookieSecure())
 
 	server := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

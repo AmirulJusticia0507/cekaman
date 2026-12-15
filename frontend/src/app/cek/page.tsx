@@ -129,6 +129,20 @@ export default async function CekPage({ searchParams }: CekPageProps) {
 
         <div className="result-actions">
           <Link className="action-link" href="/">Periksa entitas lain</Link>
+          {summary && (
+            <Link
+              className="action-link"
+              href={`/sanggah?q=${encodeURIComponent(summary.normalizedValue)}${summary.providerCode ? `&provider=${encodeURIComponent(summary.providerCode)}` : ''}`}
+            >
+              Ajukan hak jawab
+            </Link>
+          )}
+          <Link className="action-link" href="https://iasc.ojk.go.id" target="_blank" rel="noopener noreferrer">
+            IASC OJK (iasc.ojk.go.id) ↗
+          </Link>
+          <Link className="action-link" href="https://cekrekening.id" target="_blank" rel="noopener noreferrer">
+            CekRekening (cekrekening.id) ↗
+          </Link>
         </div>
       </main>
     </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
 import {
   cacheLookupResultIfRed,
@@ -253,6 +254,18 @@ export default function SearchPanel() {
             >
               Bagikan hasil
             </button>
+            <Link
+              className="action-link"
+              href={`/sanggah?q=${encodeURIComponent(result.normalizedValue)}${result.providerCode ? `&provider=${encodeURIComponent(result.providerCode)}` : ''}`}
+            >
+              Ajukan hak jawab
+            </Link>
+            <Link className="action-link" href="https://iasc.ojk.go.id" target="_blank" rel="noopener noreferrer">
+              IASC OJK ↗
+            </Link>
+            <Link className="action-link" href="https://cekrekening.id" target="_blank" rel="noopener noreferrer">
+              CekRekening ↗
+            </Link>
             {shareMessage && <span className="share-feedback">{shareMessage}</span>}
           </div>
         </div>
