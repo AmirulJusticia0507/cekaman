@@ -1,5 +1,10 @@
 /** @type {import('next').NextConfig} */
-const nextConfig = {};
+const nextConfig = {
+  async rewrites() {
+    const apiOrigin = process.env.API_URL || 'http://localhost:8080';
+    return [{ source: '/api/v1/:path*', destination: `${apiOrigin}/api/v1/:path*` }];
+  },
+};
 
 const withSerwist = require('@serwist/next').default({
   swSrc: 'src/app/sw.ts',

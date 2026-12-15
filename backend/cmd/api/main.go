@@ -1,21 +1,85 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/AmirulJusticia0507/cekaman/backend/internal/lookup"
+	"github.com/AmirulJusticia0507/cekaman/backend/internal/ratelimit"
+	"github.com/AmirulJusticia0507/cekaman/backend/internal/store"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 )
 
 func main() {
-	addr := os.Getenv("API_ADDR")
-	if addr == "" {
-		addr = ":8080"
+	addr := env("API_ADDR", ":8080")
+	databaseURL := env("DATABASE_URL", "postgres://cekaman:cekaman_local@localhost:5432/cekaman?sslmode=disable")
+	redisURL := env("REDIS_URL", "redis://localhost:6379/0")
+
+	pool, err := pgxpool.New(context.Background(), databaseURL)
+	if err != nil {
+		log.Fatalf("configure PostgreSQL: %v", err)
+	}
+	defer pool.Close()
+
+	options, err := redis.ParseURL(redisURL)
+	if err != nil {
+		log.Fatalf("parse Redis URL: %v", err)
+	}
+	redisClient := redis.NewClient(options)
+	defer func() { _ = redisClient.Close() }()
+
+	lookupHandler := lookup.NewHandler(store.NewPostgres(pool), lookup.NewRedisCache(redisClient), ratelimit.NewRedis(redisClient), 60, time.Minute, []byte(os.Getenv("CACHE_KEY_SECRET")))
+	if err := lookupHandler.SetTrustedProxyCIDRs(os.Getenv("TRUSTED_PROXY_CIDRS")); err != nil {
+		log.Fatalf("configure trusted proxy CIDRs: %v", err)
 	}
 	mux := http.NewServeMux()
+	mux.Handle("GET /api/v1/lookup", lookupHandler)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	})
-	log.Printf("CekAman API listening on %s", addr)
-	log.Fatal(http.ListenAndServe(addr, mux))
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if err := pool.Ping(ctx); err != nil {
+			http.Error(w, "database unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		if err := redisClient.Ping(ctx).Err(); err != nil {
+			http.Error(w, "cache unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_, _ = w.Write([]byte(`{"status":"ready"}`))
+	})
+
+	server := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		log.Printf("CekAman API listening on %s", addr)
+		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("serve API: %v", err)
+		}
+	}()
+	<-ctx.Done()
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		log.Printf("shutdown API: %v", err)
+	}
+}
+
+func env(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
 }
