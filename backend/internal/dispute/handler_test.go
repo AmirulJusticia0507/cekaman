@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/AmirulJusticia0507/cekaman/backend/internal/captcha"
 )
 
 type stubStore struct {
@@ -33,6 +35,18 @@ func (s *stubStore) CreateDispute(_ context.Context, input CreateInput) (Created
 type stubLimiter struct {
 	allowed bool
 	err     error
+}
+
+type stubCaptchaVerifier struct {
+	token string
+	err   error
+	calls int
+}
+
+func (s *stubCaptchaVerifier) Verify(_ context.Context, token string) error {
+	s.calls++
+	s.token = token
+	return s.err
 }
 
 type stubEvidenceStore struct {
@@ -63,14 +77,16 @@ func TestCreateDisputeSuccess(t *testing.T) {
 			CreatedAt:       now,
 		},
 	}
-	h := NewHandler(store, &stubLimiter{allowed: true}, 10, time.Minute)
+	captcha := &stubCaptchaVerifier{}
+	h := NewHandler(store, &stubLimiter{allowed: true}, 10, time.Minute, captcha)
 
 	payload := `{
 		"query": "0812-3456-7890",
 		"claimantName": "Budi Santoso",
 		"claimantContact": "budi@example.id",
 		"rebuttalChronology": "Nomor ini milik usaha resmi dan transaksi sudah diselesaikan.",
-		"rebuttalProofUrls": ["https://example.id/bukti-resi.png"]
+		"rebuttalProofUrls": ["https://example.id/bukti-resi.png"],
+		"recaptchaToken": "captcha-test-token"
 	}`
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/disputes", bytes.NewBufferString(payload))
 	res := httptest.NewRecorder()
@@ -89,12 +105,15 @@ func TestCreateDisputeSuccess(t *testing.T) {
 	if store.lastInput.Entity.NormalizedValue != "6281234567890" {
 		t.Fatalf("expected normalized phone 6281234567890, got %s", store.lastInput.Entity.NormalizedValue)
 	}
+	if captcha.calls != 1 || captcha.token != "captcha-test-token" {
+		t.Fatalf("CAPTCHA token was not verified: %+v", captcha)
+	}
 }
 
 func TestCreateDisputeAcceptsOptionalPrivateImageUpload(t *testing.T) {
 	store := &stubStore{ticket: CreatedTicket{TicketID: "ticket-1", Status: "OPEN"}}
 	uploads := &stubEvidenceStore{}
-	h := NewHandler(store, &stubLimiter{allowed: true}, 10, time.Minute)
+	h := NewHandler(store, &stubLimiter{allowed: true}, 10, time.Minute, &stubCaptchaVerifier{})
 	h.SetEvidenceStore(uploads)
 
 	var body bytes.Buffer
@@ -102,6 +121,7 @@ func TestCreateDisputeAcceptsOptionalPrivateImageUpload(t *testing.T) {
 	fields := map[string]string{
 		"query": "081234567890", "claimantName": "Budi", "claimantContact": "budi@example.id",
 		"rebuttalChronology": "Klarifikasi transaksi dan bukti terlampir.",
+		"recaptchaToken":     "captcha-test-token",
 	}
 	for name, value := range fields {
 		if err := writer.WriteField(name, value); err != nil {
@@ -180,10 +200,36 @@ func TestCreateDisputeValidationAndErrors(t *testing.T) {
 		t.Fatalf("expected 429, got %d", res.Code)
 	}
 
-	hErr := NewHandler(&stubStore{err: errors.New("db down")}, nil, 10, time.Minute)
+	hErr := NewHandler(&stubStore{err: errors.New("db down")}, nil, 10, time.Minute, &stubCaptchaVerifier{})
 	res = httptest.NewRecorder()
 	hErr.ServeHTTP(res, httptest.NewRequest(http.MethodPost, "/api/v1/disputes", bytes.NewBufferString(`{"query":"081234567890","claimantName":"A","claimantContact":"B","rebuttalChronology":"C","rebuttalProofUrls":["https://example.com/1.png"]}`)))
 	if res.Code != http.StatusServiceUnavailable {
 		t.Fatalf("expected 503, got %d", res.Code)
+	}
+}
+
+func TestCreateDisputeRequiresValidCaptchaBeforeSaving(t *testing.T) {
+	payload := `{"query":"081234567890","claimantName":"A","claimantContact":"a@example.id","rebuttalChronology":"Klarifikasi","rebuttalProofUrls":["https://example.com/proof"],"recaptchaToken":"captcha-test-token"}`
+	for _, test := range []struct {
+		name       string
+		verifier   CaptchaVerifier
+		wantStatus int
+	}{
+		{name: "missing verifier", wantStatus: http.StatusServiceUnavailable},
+		{name: "rejected token", verifier: &stubCaptchaVerifier{err: captcha.ErrRejected}, wantStatus: http.StatusBadRequest},
+		{name: "verification unavailable", verifier: &stubCaptchaVerifier{err: captcha.ErrUnavailable}, wantStatus: http.StatusServiceUnavailable},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			store := &stubStore{ticket: CreatedTicket{TicketID: "ticket-1", Status: "OPEN"}}
+			h := NewHandler(store, &stubLimiter{allowed: true}, 10, time.Minute, test.verifier)
+			res := httptest.NewRecorder()
+			h.ServeHTTP(res, httptest.NewRequest(http.MethodPost, "/api/v1/disputes", strings.NewReader(payload)))
+			if res.Code != test.wantStatus {
+				t.Fatalf("expected %d, got %d: %s", test.wantStatus, res.Code, res.Body.String())
+			}
+			if store.lastInput.Entity.Type != "" {
+				t.Fatal("dispute was saved without successful CAPTCHA verification")
+			}
+		})
 	}
 }

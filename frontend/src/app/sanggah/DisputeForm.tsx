@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
+import RecaptchaCheckbox from '../../components/RecaptchaCheckbox';
 
 type DisputeTicketResponse = {
   ticketId: string;
@@ -27,9 +28,12 @@ export default function DisputeForm({
   const [evidenceFiles, setEvidenceFiles] = useState<File[]>([]);
   const [evidenceInputKey, setEvidenceInputKey] = useState(0);
   const [website, setWebsite] = useState('');
+  const [recaptchaToken, setRecaptchaToken] = useState('');
+  const [recaptchaResetSignal, setRecaptchaResetSignal] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [ticket, setTicket] = useState<DisputeTicketResponse | null>(null);
+  const recaptchaSiteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY?.trim() ?? '';
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,6 +53,14 @@ export default function DisputeForm({
       setError('Maksimal 5 bukti gabungan berupa tautan dan gambar.');
       return;
     }
+    if (!recaptchaSiteKey) {
+      setError('Formulir belum dapat dikirim karena verifikasi keamanan belum dikonfigurasi.');
+      return;
+    }
+    if (!recaptchaToken) {
+      setError('Centang verifikasi keamanan Google sebelum mengirim sanggahan.');
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -59,6 +71,7 @@ export default function DisputeForm({
         claimantContact: claimantContact.trim(),
         rebuttalChronology: rebuttalChronology.trim(),
         rebuttalProofUrls,
+        recaptchaToken,
         website,
       };
       let body: BodyInit;
@@ -95,6 +108,8 @@ export default function DisputeForm({
       setProofUrlsText('');
       setEvidenceFiles([]);
       setEvidenceInputKey((current) => current + 1);
+      setRecaptchaToken('');
+      setRecaptchaResetSignal((current) => current + 1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Terjadi kendala saat mengirim hak jawab.');
     } finally {
@@ -206,6 +221,15 @@ export default function DisputeForm({
         />
         <p className="evidence-note">Format JPG atau PNG, maksimal 3 gambar (10 MB per gambar). Metadata gambar akan dibersihkan dan file disimpan privat.</p>
         {evidenceFiles.length > 0 && <p className="evidence-note">Dipilih: {evidenceFiles.map((file) => file.name).join(', ')}</p>}
+      </div>
+
+      <div className="field">
+        <span className="field-label">Verifikasi keamanan</span>
+        <RecaptchaCheckbox
+          siteKey={recaptchaSiteKey}
+          onToken={setRecaptchaToken}
+          resetSignal={recaptchaResetSignal}
+        />
       </div>
 
       <div className="sr-only" aria-hidden="true">

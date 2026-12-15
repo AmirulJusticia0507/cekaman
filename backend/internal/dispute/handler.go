@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AmirulJusticia0507/cekaman/backend/internal/captcha"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/evidence"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/normalizer"
 )
@@ -50,10 +51,15 @@ type Limiter interface {
 	Allow(context.Context, string, int, time.Duration) (bool, error)
 }
 
+type CaptchaVerifier interface {
+	Verify(context.Context, string) error
+}
+
 type Handler struct {
 	store         Store
 	evidenceStore evidence.Store
 	limiter       Limiter
+	captcha       CaptchaVerifier
 	limit         int
 	window        time.Duration
 }
@@ -66,18 +72,23 @@ type requestBody struct {
 	ClaimantContact    string   `json:"claimantContact"`
 	RebuttalChronology string   `json:"rebuttalChronology"`
 	RebuttalProofURLs  []string `json:"rebuttalProofUrls"`
+	RecaptchaToken     string   `json:"recaptchaToken"`
 }
 
-func NewHandler(store Store, limiter Limiter, limit int, window time.Duration) *Handler {
+func NewHandler(store Store, limiter Limiter, limit int, window time.Duration, captchaVerifier ...CaptchaVerifier) *Handler {
 	if limit <= 0 {
 		limit = 10
 	}
 	if window <= 0 {
 		window = time.Minute
 	}
+	var verifier CaptchaVerifier
+	if len(captchaVerifier) > 0 {
+		verifier = captchaVerifier[0]
+	}
 	return &Handler{
 		store: store, evidenceStore: evidence.NewLocalStore(os.Getenv("EVIDENCE_DIR")),
-		limiter: limiter, limit: limit, window: window,
+		limiter: limiter, captcha: verifier, limit: limit, window: window,
 	}
 }
 
@@ -131,6 +142,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		body.ClaimantContact = r.FormValue("claimantContact")
 		body.RebuttalChronology = r.FormValue("rebuttalChronology")
 		body.RebuttalProofURLs = splitProofURLs(r.FormValue("rebuttalProofUrls"))
+		body.RecaptchaToken = r.FormValue("recaptchaToken")
 		if r.MultipartForm != nil {
 			files = r.MultipartForm.File["proofEvidence"]
 		}
@@ -175,6 +187,18 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many dispute submissions. Please try again shortly")
 			return
 		}
+	}
+	if h.captcha == nil {
+		writeError(w, http.StatusServiceUnavailable, "captcha_not_configured", "Security verification is temporarily unavailable")
+		return
+	}
+	if err := h.captcha.Verify(ctx, body.RecaptchaToken); err != nil {
+		if errors.Is(err, captcha.ErrRejected) {
+			writeError(w, http.StatusBadRequest, "captcha_invalid", "Complete the security verification and try again")
+			return
+		}
+		writeError(w, http.StatusServiceUnavailable, "captcha_unavailable", "Security verification is temporarily unavailable")
+		return
 	}
 	for _, file := range files {
 		proofURL, err := h.saveUploadedEvidence(file)

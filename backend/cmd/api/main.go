@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/AmirulJusticia0507/cekaman/backend/internal/captcha"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/dispute"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/evidence"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/lookup"
@@ -52,7 +53,8 @@ func main() {
 		log.Fatalf("configure trusted proxy CIDRs: %v", err)
 	}
 	syncHandler := syncapi.NewHandler(pgStore, limiter, 30, time.Minute, redisCache)
-	disputeHandler := dispute.NewHandler(pgStore, limiter, 10, time.Minute)
+	recaptchaVerifier := captcha.NewGoogleVerifier(os.Getenv("RECAPTCHA_SECRET_KEY"), env("FRONTEND_URL", "http://localhost:3000"))
+	disputeHandler := dispute.NewHandler(pgStore, limiter, 10, time.Minute, recaptchaVerifier)
 	mux := http.NewServeMux()
 	mux.Handle("GET /api/v1/lookup", lookupHandler)
 	mux.Handle("GET /api/v1/sync/high-risk", syncHandler)

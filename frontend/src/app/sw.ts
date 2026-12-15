@@ -3,6 +3,8 @@ import { defaultCache } from '@serwist/next/worker';
 import { CacheableResponsePlugin, ExpirationPlugin, NetworkFirst, Serwist as SerwistWorker } from 'serwist';
 
 declare global {
+  // Merge Serwist's worker APIs into the platform worker scope.
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface WorkerGlobalScope extends Serwist {}
 }
 

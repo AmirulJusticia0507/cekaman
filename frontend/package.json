@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint src",
     "typecheck": "tsc --noEmit",
     "test": "tsc --module commonjs --target ES2020 --lib ES2020,DOM --strict --skipLibCheck --outDir .test-build src/lib/normalizer/index.ts && node --test tests/normalizer.test.cjs"
   },
@@ -22,6 +22,8 @@
     "@types/node": "^22.13.10",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.29",
     "typescript": "^5.8.2"
   }
 }
