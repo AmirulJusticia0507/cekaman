@@ -38,27 +38,42 @@ type Limiter interface {
 	Allow(context.Context, string, int, time.Duration) (bool, error)
 }
 
-type Handler struct {
-	store   Store
-	limiter Limiter
-	limit   int
-	window  time.Duration
-	now     func() time.Time
+type Cache interface {
+	Get(context.Context, string) ([]byte, error)
+	Set(context.Context, string, []byte, time.Duration) error
 }
 
-func NewHandler(store Store, limiter Limiter, limit int, window time.Duration) *Handler {
+const fullSnapshotCacheKey = "sync:high-risk:full:v1"
+
+type Handler struct {
+	store    Store
+	cache    Cache
+	limiter  Limiter
+	limit    int
+	window   time.Duration
+	cacheTTL time.Duration
+	now      func() time.Time
+}
+
+func NewHandler(store Store, limiter Limiter, limit int, window time.Duration, cache ...Cache) *Handler {
 	if limit <= 0 {
 		limit = 30
 	}
 	if window <= 0 {
 		window = time.Minute
 	}
+	var c Cache
+	if len(cache) > 0 {
+		c = cache[0]
+	}
 	return &Handler{
-		store:   store,
-		limiter: limiter,
-		limit:   limit,
-		window:  window,
-		now:     func() time.Time { return time.Now().UTC() },
+		store:    store,
+		cache:    c,
+		limiter:  limiter,
+		limit:    limit,
+		window:   window,
+		cacheTTL: 30 * time.Second,
+		now:      func() time.Time { return time.Now().UTC() },
 	}
 }
 
@@ -93,6 +108,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if since == nil && h.cache != nil {
+		if cached, err := h.cache.Get(ctx, fullSnapshotCacheKey); err == nil && len(cached) > 0 {
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(cached)
+			return
+		}
+	}
+
 	items, err := h.store.ListHighRisk(ctx, since)
 	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, "sync_unavailable", "Sync is temporarily unavailable")
@@ -107,11 +131,21 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	writeJSON(w, http.StatusOK, Response{
+	payload, err := json.Marshal(Response{
 		SyncedAt: h.now(),
 		FullSync: since == nil,
 		Items:    items,
 	})
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "sync_unavailable", "Sync is temporarily unavailable")
+		return
+	}
+	if since == nil && h.cache != nil {
+		_ = h.cache.Set(ctx, fullSnapshotCacheKey, payload, h.cacheTTL)
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(payload)
 }
 
 func clientIdentity(r *http.Request) string {

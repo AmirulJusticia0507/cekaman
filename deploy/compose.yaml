@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: cekaman
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cekaman_local}
     ports:
-      - "${POSTGRES_PORT:-5437}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5437}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ../backend/migrations/000001_initial_schema.up.sql:/docker-entrypoint-initdb.d/01_initial_schema.sql:ro
@@ -19,7 +19,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "${REDIS_PORT:-6380}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6380}:6379"
     volumes:
       - redis_data:/data
     healthcheck:

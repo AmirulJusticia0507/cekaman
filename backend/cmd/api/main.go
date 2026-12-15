@@ -16,6 +16,7 @@ import (
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/moderation"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/ratelimit"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/report"
+	"github.com/AmirulJusticia0507/cekaman/backend/internal/security"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/store"
 	syncapi "github.com/AmirulJusticia0507/cekaman/backend/internal/sync"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -42,11 +43,12 @@ func main() {
 
 	pgStore := store.NewPostgres(pool)
 	limiter := ratelimit.NewRedis(redisClient)
-	lookupHandler := lookup.NewHandler(pgStore, lookup.NewRedisCache(redisClient), limiter, 60, time.Minute, []byte(os.Getenv("CACHE_KEY_SECRET")))
+	redisCache := lookup.NewRedisCache(redisClient)
+	lookupHandler := lookup.NewHandler(pgStore, redisCache, limiter, 60, time.Minute, []byte(os.Getenv("CACHE_KEY_SECRET")))
 	if err := lookupHandler.SetTrustedProxyCIDRs(os.Getenv("TRUSTED_PROXY_CIDRS")); err != nil {
 		log.Fatalf("configure trusted proxy CIDRs: %v", err)
 	}
-	syncHandler := syncapi.NewHandler(pgStore, limiter, 30, time.Minute)
+	syncHandler := syncapi.NewHandler(pgStore, limiter, 30, time.Minute, redisCache)
 	disputeHandler := dispute.NewHandler(pgStore, limiter, 10, time.Minute)
 	mux := http.NewServeMux()
 	mux.Handle("GET /api/v1/lookup", lookupHandler)
@@ -78,7 +80,8 @@ func main() {
 	mux.HandleFunc("GET /api/v1/moderation/reports", moderationHandler.ListReports)
 	mux.HandleFunc("POST /api/v1/moderation/reports/{id}/decision", moderationHandler.DecideReport)
 
-	server := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
+	securedHandler := security.Wrap(mux, env("FRONTEND_URL", "http://localhost:3000"))
+	server := &http.Server{Addr: addr, Handler: securedHandler, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() {
