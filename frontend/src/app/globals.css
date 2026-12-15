@@ -43,6 +43,9 @@ h1 { margin: 0; font-size: clamp(42px, 7vw, 68px); line-height: 1.04; letter-spa
 .result-content > p:not(.result-kicker) { margin: 0; color: #52635a; font-size: 14px; line-height: 1.55; }
 .result-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; color: #47584f; font-size: 12px; font-weight: 700; }
 .category-list { margin-top: 10px !important; font-size: 12px !important; }
+.result-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
+.share-button, .action-link { display: inline-flex; align-items: center; padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--green); font-size: 13px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.share-feedback { color: var(--muted); font-size: 12px; }
 .spinner { width: 17px; height: 17px; border: 2px solid #ffffff77; border-top-color: white; border-radius: 50%; animation: spin .7s linear infinite; }
 footer { display: flex; justify-content: space-between; gap: 16px; color: var(--muted); font-size: 12px; }
 footer nav { display: flex; gap: 20px; }

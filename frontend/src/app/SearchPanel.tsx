@@ -58,6 +58,7 @@ export default function SearchPanel() {
     lastSyncedAt: null,
     count: 0,
   });
+  const [shareMessage, setShareMessage] = useState('');
 
   async function runSync() {
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
@@ -127,6 +128,7 @@ export default function SearchPanel() {
     setLoading(true);
     setError('');
     setPasteMessage('');
+    setShareMessage('');
     setResult(null);
 
     try {
@@ -225,6 +227,34 @@ export default function SearchPanel() {
             {result.totalLossReported > 0 && <span>Total kerugian dilaporkan: Rp{new Intl.NumberFormat('id-ID').format(result.totalLossReported)}</span>}
           </div>}
           {result.scamCategories.length > 0 && <p className="category-list">Modus dilaporkan: {result.scamCategories.join(', ')}</p>}
+          <div className="result-actions">
+            <button
+              type="button"
+              className="share-button"
+              onClick={async () => {
+                const params = new URLSearchParams({ q: result.normalizedValue });
+                if (result.providerCode) params.set('provider', result.providerCode);
+                const shareUrl = `${window.location.origin}/cek?${params.toString()}`;
+                try {
+                  if (navigator.share) {
+                    await navigator.share({
+                      title: `CekAman: ${result.normalizedValue}`,
+                      url: shareUrl,
+                    });
+                    setShareMessage('Tautan dibagikan.');
+                  } else {
+                    await navigator.clipboard.writeText(shareUrl);
+                    setShareMessage('Tautan hasil disalin.');
+                  }
+                } catch {
+                  setShareMessage('Salin tautan secara manual dari bilah alamat.');
+                }
+              }}
+            >
+              Bagikan hasil
+            </button>
+            {shareMessage && <span className="share-feedback">{shareMessage}</span>}
+          </div>
         </div>
       </section>}
     </>
