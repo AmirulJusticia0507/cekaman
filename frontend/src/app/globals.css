@@ -17,6 +17,7 @@ button, input { font: inherit; }
 .auth-link, .sign-out { color: var(--green); font-size: 13px; font-weight: 700; text-decoration: none; }
 .auth-state { display: flex; align-items: center; gap: 14px; }
 .auth-role { color: var(--muted); font-size: 12px; }
+.auth-error { color: #a42f2a; font-size: 11px; }
 .sign-out { padding: 7px 11px; border: 1px solid var(--line); border-radius: 9px; background: white; cursor: pointer; }
 .sign-out:disabled { opacity: .6; cursor: wait; }
 .auth-placeholder { width: 112px; height: 30px; }

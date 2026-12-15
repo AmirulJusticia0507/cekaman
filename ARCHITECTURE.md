@@ -31,7 +31,9 @@ When moderation status changes, report status and derived entity counters/risk a
 
 ## Privacy and identity
 
-Google OAuth identifies an account; phone verification is a separate capability and must not be represented as implemented until its provider and consent flow exist. Store only necessary identity data, protect secrets, and keep evidence and contact details out of public endpoints.
+Google sign-in uses OAuth 2.0 authorization code flow with PKCE and OIDC ID-token verification (issuer, audience, expiry, nonce). The callback requires matching state and a verified Google email. Only the Google subject is used as the account identity; an email hash is not stored. New users receive the database `USER` role; moderator roles are assigned out of band and never from client input. Sessions use opaque HttpOnly, SameSite=Lax cookies backed by Redis and expire after 12 hours. Set `COOKIE_SECURE=true` behind HTTPS. Phone verification remains a separate unimplemented capability.
+
+Google OAuth is disabled until `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URL` are configured. Register the exact callback URL in the Google OAuth client. `FRONTEND_URL` is the post-login redirect origin. The frontend proxies `/auth/*` and `/api/v1/*` to the Go API. Store secrets outside source control.
 
 ## Offline and sharing
 

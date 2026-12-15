@@ -2,7 +2,10 @@
 const nextConfig = {
   async rewrites() {
     const apiOrigin = process.env.API_URL || 'http://localhost:8080';
-    return [{ source: '/api/v1/:path*', destination: `${apiOrigin}/api/v1/:path*` }];
+    return [
+      { source: '/api/v1/:path*', destination: `${apiOrigin}/api/v1/:path*` },
+      { source: '/auth/:path*', destination: `${apiOrigin}/auth/:path*` },
+    ];
   },
 };
 

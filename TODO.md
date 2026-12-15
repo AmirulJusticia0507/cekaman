@@ -12,7 +12,7 @@ Items are executed in order. Each checkbox represents a separately reviewable ta
 
 ## Phase 2: Crowdsourced Reporting and Privacy Pipeline
 
-- [ ] Integrate Google OAuth2 for reporters and moderators.
+- [x] Integrate Google OAuth2 for reporters and moderators.
 - [ ] Build a client-side canvas blur tool so reporters can mask personal names/account numbers in evidence before upload.
 - [ ] Implement `POST /api/v1/reports` and server-side EXIF metadata stripping in Go.
 - [ ] Build a moderator dashboard for approving/rejecting reports and atomically recalculating entity risk.

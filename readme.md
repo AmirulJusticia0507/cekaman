@@ -26,3 +26,5 @@ Start PostgreSQL and Redis from the repository root with `docker compose -f depl
 Run the API from `backend` with `go run ./cmd/api` (`/healthz`, `/readyz`, and `GET /api/v1/lookup`). Run `npm install --workspace frontend` and `npm run dev --workspace frontend` from the repository root to start the PWA; Next.js proxies API requests to `API_URL` (default `http://localhost:8080`).
 
 Configuration examples are in `backend/.env.example` and `frontend/.env.example`. Export those values in your shell or load them with your preferred local environment tool. For multi-instance deployments, set a random stable `CACHE_KEY_SECRET`; set `TRUSTED_PROXY_CIDRS` only to the CIDRs of controlled reverse proxies. Never commit secrets.
+
+To enable Google sign-in, create an OAuth 2.0 web client and register the exact value of `GOOGLE_REDIRECT_URL` (local default: `http://localhost:8080/auth/google/callback`). Set the client ID and secret in the backend environment, and set `FRONTEND_URL` to the web app origin (local default: `http://localhost:3000`). For HTTPS deployments, set `COOKIE_SECURE=true`.
