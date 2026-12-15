@@ -18,13 +18,18 @@ export default function Home() {
         <p className="intro">Periksa rekening, nomor WhatsApp, e-wallet, atau tautan yang terasa mencurigakan.</p>
         <SearchPanel />
       </section>
-      <footer>
-        <span>Informasi komunitas. Gunakan penilaian sendiri.</span>
-        <nav aria-label="Rujukan resmi">
-          <Link href="/laporkan">Siapkan bukti laporan</Link>
-          <Link href="/sanggah">Hak jawab</Link>
+      <footer className="site-footer">
+        <div className="footer-note">
+          <strong>CekAman</strong>
+          <p>Hasil berdasarkan laporan komunitas dan pemeriksaan tautan. Tidak ada laporan bukan berarti pasti aman.</p>
+        </div>
+        <nav className="footer-links" aria-label="Layanan CekAman">
+          <Link href="/laporkan">Kirim laporan</Link>
+          <Link href="/sanggah">Ajukan sanggahan</Link>
           <Link href="/moderasi">Moderasi</Link>
-          <Link href="https://iasc.ojk.go.id" target="_blank" rel="noopener noreferrer">Laporkan ke IASC <span aria-hidden="true">↗</span></Link>
+        </nav>
+        <nav className="footer-links footer-references" aria-label="Layanan resmi">
+          <Link href="https://iasc.ojk.go.id" target="_blank" rel="noopener noreferrer">IASC OJK <span aria-hidden="true">↗</span></Link>
           <Link href="https://cekrekening.id" target="_blank" rel="noopener noreferrer">CekRekening <span aria-hidden="true">↗</span></Link>
         </nav>
       </footer>
