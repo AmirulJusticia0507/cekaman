@@ -13,6 +13,7 @@ import (
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/lookup"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/ratelimit"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/store"
+	syncapi "github.com/AmirulJusticia0507/cekaman/backend/internal/sync"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 )
@@ -35,12 +36,16 @@ func main() {
 	redisClient := redis.NewClient(options)
 	defer func() { _ = redisClient.Close() }()
 
-	lookupHandler := lookup.NewHandler(store.NewPostgres(pool), lookup.NewRedisCache(redisClient), ratelimit.NewRedis(redisClient), 60, time.Minute, []byte(os.Getenv("CACHE_KEY_SECRET")))
+	pgStore := store.NewPostgres(pool)
+	limiter := ratelimit.NewRedis(redisClient)
+	lookupHandler := lookup.NewHandler(pgStore, lookup.NewRedisCache(redisClient), limiter, 60, time.Minute, []byte(os.Getenv("CACHE_KEY_SECRET")))
 	if err := lookupHandler.SetTrustedProxyCIDRs(os.Getenv("TRUSTED_PROXY_CIDRS")); err != nil {
 		log.Fatalf("configure trusted proxy CIDRs: %v", err)
 	}
+	syncHandler := syncapi.NewHandler(pgStore, limiter, 30, time.Minute)
 	mux := http.NewServeMux()
 	mux.Handle("GET /api/v1/lookup", lookupHandler)
+	mux.Handle("GET /api/v1/sync/high-risk", syncHandler)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_, _ = w.Write([]byte(`{"status":"ok"}`))

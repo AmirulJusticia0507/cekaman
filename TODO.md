@@ -19,6 +19,6 @@ Items are executed in order. Each checkbox represents a separately reviewable ta
 
 ## Phase 3: Offline Sync, Right of Reply, and Sharing
 
-- [ ] Implement offline high-risk sync to IndexedDB (Dexie.js) for searches without connectivity or with weak signal.
+- [x] Implement offline high-risk sync to IndexedDB (Dexie.js) for searches without connectivity or with weak signal.
 - [ ] Build dynamic Open Graph images in Next.js so shared result links show the current risk status.
 - [ ] Add a right-of-reply/dispute form (`dispute_tickets`) and direct references to `iasc.ojk.go.id` and `cekrekening.id`.
