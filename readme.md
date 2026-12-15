@@ -36,3 +36,11 @@ To enable Google sign-in, create an OAuth 2.0 web client and register the exact 
 URL lookups can optionally check a normalized hostname against Google Web Risk. Enable the Web Risk API in Google Cloud, set `WEB_RISK_API_KEY` only in the backend environment, then restart the API. Only the hostname is sent to Web Risk; URL paths and query strings are not. A match is shown separately from community report risk, and no match is not a safety guarantee. Web Risk has a free allowance and may charge above it; review [current pricing](https://cloud.google.com/web-risk/pricing). Email addresses alone cannot establish that a message is spam or phishing; reliable sender authentication checks require message headers and SPF/DKIM/DMARC results.
 
 `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY`, and `NEXT_PUBLIC_RECAPTCHA_SITE_KEY` are reserved placeholders. CAPTCHA verification is not implemented yet, so setting them does not enable CAPTCHA.
+
+## Deploy the frontend to Vercel
+
+Deploy the Next.js frontend as a Vercel project and keep the Go API, PostgreSQL, Redis, and private evidence storage on a backend host. In Vercel, import this repository, set the Root Directory to `frontend`, and enable **Include source files outside of the Root Directory in the Build Step** so the npm workspace and root lockfile remain available. Keep the Next.js framework defaults.
+
+Add `API_URL` in the Vercel project's Preview and Production environments with the public HTTPS origin of the Go API, without a trailing slash, then redeploy. The existing Next.js rewrites proxy `/api/v1/*` and `/auth/*` to that backend.
+
+For Google login, set these variables on the backend host: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL`, `FRONTEND_URL`, and `COOKIE_SECURE=true`. Set `GOOGLE_REDIRECT_URL` to `https://<your-vercel-domain>/auth/google/callback` and `FRONTEND_URL` to `https://<your-vercel-domain>`. Register that exact callback URI in the Google OAuth web client. The OAuth secret stays on the backend; do not add it to Vercel's `NEXT_PUBLIC_*` variables.

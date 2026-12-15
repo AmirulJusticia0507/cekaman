@@ -34,3 +34,7 @@ Items are executed in order. Each checkbox represents a separately reviewable ta
 ## Phase 6: CAPTCHA Protection
 
 - [ ] Integrate Google reCAPTCHA into dispute submissions, render the public site key in the frontend, and verify tokens server-side before accepting submissions.
+
+## Phase 7: Vercel Frontend Deployment
+
+- [x] Add a Google-branded sign-in control and document Vercel frontend environment, backend rewrite, and OAuth callback settings.

@@ -15,6 +15,8 @@ button, input { font: inherit; }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .brand { display: inline-flex; align-items: center; gap: 11px; color: var(--ink); font-size: 16px; font-weight: 800; letter-spacing: -.03em; text-decoration: none; }
 .auth-link, .sign-out { color: var(--green); font-size: 13px; font-weight: 700; text-decoration: none; }
+.auth-link { display: inline-flex; align-items: center; gap: 9px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 9px; background: white; }
+.google-mark { width: 18px; height: 18px; flex: 0 0 18px; }
 .auth-state { display: flex; align-items: center; gap: 14px; }
 .auth-role { color: var(--muted); font-size: 12px; }
 .auth-error { color: #a42f2a; font-size: 11px; }
