@@ -1,5 +1,8 @@
 {
   "name": "cekaman",
   "private": true,
-  "workspaces": ["frontend"]
+  "workspaces": ["frontend"],
+  "overrides": {
+    "postcss": "^8.5.23"
+  }
 }
