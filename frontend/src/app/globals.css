@@ -101,6 +101,16 @@ h1 { margin: 0; font-size: clamp(42px, 7vw, 68px); line-height: 1.04; letter-spa
 .evidence-privacy { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .back-link { margin-top: 20px; font-size: 13px; }
 .back-link a { color: var(--green); font-weight: 700; text-decoration: none; }
+.report-auth-note { margin: 0 0 14px; padding: 13px 15px; border: 1px solid var(--line); border-radius: 12px; background: #edf5f0; color: #42564b; font-size: 13px; line-height: 1.5; }
+.report-auth-note p { margin: 0; }
+.report-auth-note a { color: var(--green); font-weight: 700; }
+.report-form { display: flex; flex-direction: column; gap: 15px; }
+.report-form select { width: 100%; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; background: #fbfdfb; color: var(--ink); font: inherit; font-size: 14px; }
+.report-attestation { display: flex; align-items: flex-start; gap: 9px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.report-attestation input { margin-top: 2px; accent-color: var(--green); }
+.report-success { padding: 16px; border: 1px solid #c1e0ce; border-radius: 14px; background: #f2faf5; color: var(--ink); }
+.report-success h2 { margin: 0 0 6px; color: var(--green); font-size: 17px; }
+.report-success p { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .spinner { width: 17px; height: 17px; border: 2px solid #ffffff77; border-top-color: white; border-radius: 50%; animation: spin .7s linear infinite; }
 footer { display: flex; justify-content: space-between; gap: 16px; color: var(--muted); font-size: 12px; }
 footer nav { display: flex; gap: 20px; }

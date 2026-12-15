@@ -10,7 +10,7 @@
 
 ## Evidence privacy
 
-Canvas masking is client-side assistance, not a trust boundary. Server processing strips EXIF metadata. Evidence remains private by default; only a moderator-reviewed, redacted derivative may be exposed in a future public feature.
+The `/laporkan` canvas tool accepts PNG/JPG/WebP images up to 15 MB, draws a strong blur over user-marked areas, supports undo/clear, and exports a new PNG in the browser. The original stays local in this tool and is never uploaded. Canvas export re-encodes the image without carrying source EXIF data. Client masking is assistance, not a trust boundary: the report API must still validate uploads and strip metadata server-side. Evidence remains private by default; only a moderator-reviewed, redacted derivative may be exposed in a future public feature.
 
 ## Offline high-risk data
 

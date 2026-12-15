@@ -2,6 +2,8 @@
 
 CekAman is a progressive web app for checking Indonesian bank accounts, e-wallets, WhatsApp numbers, and suspicious domains before a transaction. Results communicate verified risk information and treat missing data as unknown, never as proof of safety.
 
+The `/laporkan` page includes an in-browser evidence masking tool and report form. The source image stays on the device; only the new redacted PNG is sent with an authenticated report.
+
 ## Stack
 
 - Go 1.23+ API with `pgx/v5` and `go-redis/v9`

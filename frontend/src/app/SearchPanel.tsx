@@ -229,6 +229,12 @@ export default function SearchPanel() {
           </div>}
           {result.scamCategories.length > 0 && <p className="category-list">Modus dilaporkan: {result.scamCategories.join(', ')}</p>}
           <div className="result-actions">
+            <Link
+              className="action-link"
+              href={`/laporkan?query=${encodeURIComponent(result.normalizedValue)}${result.providerCode ? `&provider=${encodeURIComponent(result.providerCode)}` : ''}`}
+            >
+              Laporkan data ini
+            </Link>
             <button
               type="button"
               className="share-button"
