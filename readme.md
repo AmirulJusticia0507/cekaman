@@ -16,6 +16,7 @@ The `/sanggah` form accepts proof links or optional JPG/PNG uploads. Uploaded pr
 ## Documentation
 
 - `ARCHITECTURE.md`: components, lookup, privacy, and risk rules
+- `OPERATIONS.md`: hosting choices and when to add identity, monitoring, or orchestration services
 - `DESIGN.md`: schema and user experience
 - `SKILLS.md`: normalization and domain invariants
 - `TODO.md`: implementation queue
