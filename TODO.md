@@ -30,3 +30,7 @@ Items are executed in order. Each checkbox represents a separately reviewable ta
 ## Phase 5: Dispute Evidence Upload
 
 - [x] Allow optional JPG/PNG proof uploads in right-of-reply submissions, sanitize metadata server-side, and keep uploaded files private.
+
+## Phase 6: CAPTCHA Protection
+
+- [ ] Integrate Google reCAPTCHA into dispute submissions, render the public site key in the frontend, and verify tokens server-side before accepting submissions.
