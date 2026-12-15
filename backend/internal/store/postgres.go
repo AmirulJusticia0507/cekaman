@@ -9,6 +9,7 @@ import (
 
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/dispute"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/lookup"
+	"github.com/AmirulJusticia0507/cekaman/backend/internal/moderation"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/normalizer"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/report"
 	syncapi "github.com/AmirulJusticia0507/cekaman/backend/internal/sync"
@@ -214,4 +215,95 @@ func (s *Postgres) CreateReport(ctx context.Context, input report.CreateInput) (
 	created.ProviderCode = input.Entity.ProviderCode
 	created.CreatedAt = created.CreatedAt.UTC()
 	return created, nil
+}
+
+func (s *Postgres) ListReportsForModeration(ctx context.Context, status string) ([]moderation.QueueItem, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT r.id::text, e.id::text, e.entity_type, e.normalized_value, COALESCE(e.provider_code, ''),
+		       e.risk_level, r.incident_date, r.loss_amount, r.scam_category, r.chronology,
+		       jsonb_array_length(r.evidence_urls), r.moderation_status, r.evidence_verified,
+		       COALESCE(r.moderator_note, ''), r.created_at
+		FROM scam_reports r
+		JOIN entities e ON e.id = r.entity_id
+		WHERE r.moderation_status = $1
+		ORDER BY r.created_at ASC
+		LIMIT 100
+	`, status)
+	if err != nil {
+		return nil, fmt.Errorf("list moderation reports: %w", err)
+	}
+	defer rows.Close()
+
+	items := []moderation.QueueItem{}
+	for rows.Next() {
+		var (
+			item         moderation.QueueItem
+			entityType   string
+			incidentDate pgtype.Date
+		)
+		if err := rows.Scan(
+			&item.ReportID, &item.EntityID, &entityType, &item.NormalizedValue, &item.ProviderCode,
+			&item.CurrentRiskLevel, &incidentDate, &item.LossAmount, &item.ScamCategory, &item.Chronology,
+			&item.EvidenceCount, &item.ModerationStatus, &item.EvidenceVerified, &item.ModeratorNote, &item.CreatedAt,
+		); err != nil {
+			return nil, fmt.Errorf("scan moderation report: %w", err)
+		}
+		item.EntityType = normalizer.EntityType(entityType)
+		if incidentDate.Valid {
+			formatted := incidentDate.Time.Format("2006-01-02")
+			item.IncidentDate = &formatted
+		}
+		item.CreatedAt = item.CreatedAt.UTC()
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate moderation reports: %w", err)
+	}
+	return items, nil
+}
+
+func (s *Postgres) ModerateReport(ctx context.Context, input moderation.DecisionInput) (moderation.DecisionResult, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return moderation.DecisionResult{}, fmt.Errorf("begin moderation transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var result moderation.DecisionResult
+	err = tx.QueryRow(ctx, `
+		UPDATE scam_reports
+		SET moderation_status = $1,
+		    evidence_verified = $2,
+		    moderator_id = $3::uuid,
+		    moderator_note = NULLIF($4, ''),
+		    updated_at = now()
+		WHERE id = $5::uuid
+		RETURNING id::text, entity_id::text, moderation_status, evidence_verified
+	`, input.Status, input.EvidenceVerified, input.ModeratorID, input.ModeratorNote, input.ReportID).Scan(
+		&result.ReportID, &result.EntityID, &result.ModerationStatus, &result.EvidenceVerified,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return moderation.DecisionResult{}, moderation.ErrReportNotFound
+	}
+	if err != nil {
+		return moderation.DecisionResult{}, fmt.Errorf("update report moderation: %w", err)
+	}
+
+	if _, err := tx.Exec(ctx, `SELECT recalculate_entity_risk($1::uuid)`, result.EntityID); err != nil {
+		return moderation.DecisionResult{}, fmt.Errorf("recalculate entity risk: %w", err)
+	}
+
+	err = tx.QueryRow(ctx, `
+		SELECT risk_level, verified_report_count, total_loss_reported
+		FROM entities
+		WHERE id = $1::uuid
+	`, result.EntityID).Scan(&result.EntityRiskLevel, &result.VerifiedReportCount, &result.TotalLossReported)
+	if err != nil {
+		return moderation.DecisionResult{}, fmt.Errorf("read recalculated entity: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return moderation.DecisionResult{}, fmt.Errorf("commit moderation transaction: %w", err)
+	}
+	return result, nil
 }

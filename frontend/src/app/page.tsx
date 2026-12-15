@@ -21,7 +21,9 @@ export default function Home() {
       <footer>
         <span>Informasi komunitas. Gunakan penilaian sendiri.</span>
         <nav aria-label="Rujukan resmi">
+          <Link href="/laporkan">Siapkan bukti laporan</Link>
           <Link href="/sanggah">Hak jawab</Link>
+          <Link href="/moderasi">Moderasi</Link>
           <Link href="https://iasc.ojk.go.id" target="_blank" rel="noopener noreferrer">Laporkan ke IASC <span aria-hidden="true">↗</span></Link>
           <Link href="https://cekrekening.id" target="_blank" rel="noopener noreferrer">CekRekening <span aria-hidden="true">↗</span></Link>
         </nav>

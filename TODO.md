@@ -15,7 +15,7 @@ Items are executed in order. Each checkbox represents a separately reviewable ta
 - [x] Integrate Google OAuth2 for reporters and moderators.
 - [x] Build a client-side canvas blur tool so reporters can mask personal names/account numbers in evidence before upload.
 - [x] Implement `POST /api/v1/reports` and server-side EXIF metadata stripping in Go.
-- [ ] Build a moderator dashboard for approving/rejecting reports and atomically recalculating entity risk.
+- [x] Build a moderator dashboard for approving/rejecting reports and atomically recalculating entity risk.
 
 ## Phase 3: Offline Sync, Right of Reply, and Sharing
 

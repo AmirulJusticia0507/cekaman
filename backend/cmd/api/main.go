@@ -13,6 +13,7 @@ import (
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/dispute"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/evidence"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/lookup"
+	"github.com/AmirulJusticia0507/cekaman/backend/internal/moderation"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/ratelimit"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/report"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/store"
@@ -72,7 +73,10 @@ func main() {
 	authHandler := registerAuthRoutes(mux, pool, redisClient, cookieSecure())
 	evidenceStore := evidence.NewLocalStore(os.Getenv("EVIDENCE_DIR"))
 	reportHandler := report.NewHandler(authHandler, pgStore, evidenceStore, limiter, 10, time.Minute)
+	moderationHandler := moderation.NewHandler(authHandler, pgStore)
 	mux.Handle("POST /api/v1/reports", reportHandler)
+	mux.HandleFunc("GET /api/v1/moderation/reports", moderationHandler.ListReports)
+	mux.HandleFunc("POST /api/v1/moderation/reports/{id}/decision", moderationHandler.DecideReport)
 
 	server := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
