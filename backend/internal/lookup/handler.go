@@ -10,11 +10,13 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/normalizer"
+	"github.com/AmirulJusticia0507/cekaman/backend/internal/threat"
 )
 
 type Record struct {
@@ -36,6 +38,7 @@ type Response struct {
 	TotalLossReported   int64                 `json:"totalLossReported"`
 	ScamCategories      []string              `json:"scamCategories"`
 	LastReportedAt      *time.Time            `json:"lastReportedAt"`
+	ThreatCheck         *threat.Result        `json:"threatCheck,omitempty"`
 }
 
 type Store interface {
@@ -52,8 +55,9 @@ type Limiter interface {
 }
 
 type cacheEntry struct {
-	Found  bool   `json:"found"`
-	Record Record `json:"record"`
+	Found       bool           `json:"found"`
+	Record      Record         `json:"record"`
+	ThreatCheck *threat.Result `json:"threatCheck,omitempty"`
 }
 
 type Handler struct {
@@ -66,7 +70,10 @@ type Handler struct {
 	unknownTTL     time.Duration
 	keySecret      []byte
 	trustedProxies []*net.IPNet
+	threatChecker  threat.Checker
 }
+
+func (h *Handler) SetThreatChecker(checker threat.Checker) { h.threatChecker = checker }
 
 func NewHandler(store Store, cache Cache, limiter Limiter, limit int, window time.Duration, configuredSecret ...[]byte) *Handler {
 	if limit <= 0 {
@@ -85,7 +92,11 @@ func NewHandler(store Store, cache Cache, limiter Limiter, limit int, window tim
 			panic(fmt.Sprintf("generate cache key secret: %v", err))
 		}
 	}
-	return &Handler{store: store, cache: cache, limiter: limiter, limit: limit, window: window, cacheTTL: 30 * time.Second, unknownTTL: 15 * time.Second, keySecret: secret}
+	return &Handler{
+		store: store, cache: cache, limiter: limiter, limit: limit, window: window,
+		cacheTTL: 30 * time.Second, unknownTTL: 15 * time.Second, keySecret: secret,
+		threatChecker: threat.NewWebRiskChecker(os.Getenv("WEB_RISK_API_KEY")),
+	}
 }
 
 func (h *Handler) SetTrustedProxyCIDRs(value string) error {
@@ -148,7 +159,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if payload, err := h.cache.Get(ctx, cacheKey); err == nil {
 			var cached cacheEntry
 			if json.Unmarshal(payload, &cached) == nil {
-				writeJSON(w, http.StatusOK, makeResponse(*entity, cached.Record, cached.Found))
+				response := makeResponse(*entity, cached.Record, cached.Found)
+				response.ThreatCheck = cached.ThreatCheck
+				writeJSON(w, http.StatusOK, response)
 				return
 			}
 		}
@@ -160,14 +173,34 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response := makeResponse(*entity, record, found)
+	if entity.Type == normalizer.URLDomain {
+		if h.threatChecker == nil {
+			response.ThreatCheck = &threat.Result{Status: "NOT_CONFIGURED", ThreatTypes: []string{}}
+		} else {
+			checkCtx, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
+			checked := h.threatChecker.Check(checkCtx, entity.NormalizedValue)
+			cancel()
+			response.ThreatCheck = &checked
+		}
+	}
 	if h.cache != nil {
-		payload, marshalErr := json.Marshal(cacheEntry{Found: found, Record: record})
+		payload, marshalErr := json.Marshal(cacheEntry{Found: found, Record: record, ThreatCheck: response.ThreatCheck})
 		if marshalErr == nil {
 			ttl := h.cacheTTL
 			if !found {
 				ttl = h.unknownTTL
 			}
-			_ = h.cache.Set(ctx, cacheKey, payload, ttl)
+			if response.ThreatCheck != nil && response.ThreatCheck.ExpiresAt != nil {
+				remaining := time.Until(*response.ThreatCheck.ExpiresAt)
+				if remaining <= 0 {
+					ttl = 0
+				} else if remaining < ttl {
+					ttl = remaining
+				}
+			}
+			if ttl > 0 {
+				_ = h.cache.Set(ctx, cacheKey, payload, ttl)
+			}
 		}
 	}
 	writeJSON(w, http.StatusOK, response)

@@ -20,6 +20,12 @@ type LookupResult = {
   totalLossReported: number;
   scamCategories: string[];
   lastReportedAt: string | null;
+  threatCheck?: {
+    status: 'NOT_CONFIGURED' | 'NO_KNOWN_THREAT' | 'KNOWN_THREAT' | 'UNAVAILABLE';
+    provider?: string;
+    threatTypes: string[];
+    checkedAt: string | null;
+  };
   offline?: boolean;
   syncedAt?: string | null;
 };
@@ -228,6 +234,15 @@ export default function SearchPanel() {
             {result.totalLossReported > 0 && <span>Total kerugian dilaporkan: Rp{new Intl.NumberFormat('id-ID').format(result.totalLossReported)}</span>}
           </div>}
           {result.scamCategories.length > 0 && <p className="category-list">Modus dilaporkan: {result.scamCategories.join(', ')}</p>}
+          {result.entityType === 'URL_DOMAIN' && result.threatCheck && (
+            <p className="category-list" role="status">
+              Pemeriksaan {result.threatCheck.provider || 'ancaman web'}:{' '}
+              {result.threatCheck.status === 'KNOWN_THREAT' && `tercantum sebagai ${result.threatCheck.threatTypes.join(', ') || 'ancaman web'}. Hindari membuka tautan ini.`}
+              {result.threatCheck.status === 'NO_KNOWN_THREAT' && 'tidak ditemukan pada daftar ancaman yang diperiksa. Ini bukan jaminan aman.'}
+              {result.threatCheck.status === 'NOT_CONFIGURED' && 'belum dikonfigurasi.'}
+              {result.threatCheck.status === 'UNAVAILABLE' && 'sedang tidak tersedia; hasil belum terverifikasi.'}
+            </p>
+          )}
           <div className="result-actions">
             <Link
               className="action-link"

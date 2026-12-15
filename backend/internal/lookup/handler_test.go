@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/normalizer"
+	"github.com/AmirulJusticia0507/cekaman/backend/internal/threat"
 )
 
 type fakeStore struct {
@@ -43,6 +44,40 @@ type fakeLimiter struct {
 	err     error
 	calls   int
 	key     string
+}
+
+type fakeThreatChecker struct {
+	result   threat.Result
+	hostname string
+	calls    int
+}
+
+func (c *fakeThreatChecker) Check(_ context.Context, hostname string) threat.Result {
+	c.calls++
+	c.hostname = hostname
+	return c.result
+}
+
+func TestDomainLookupIncludesThreatIntelWithoutChangingCommunityRisk(t *testing.T) {
+	store := &fakeStore{found: false}
+	checker := &fakeThreatChecker{result: threat.Result{Status: "KNOWN_THREAT", Provider: "Test", ThreatTypes: []string{"SOCIAL_ENGINEERING"}}}
+	handler := NewHandler(store, nil, nil, 60, time.Minute, []byte("test-secret"))
+	handler.SetThreatChecker(checker)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest("GET", "/api/v1/lookup?q=https%3A%2F%2Flogin-example.test%2Freset", nil))
+	var body Response
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if response.Code != 200 || body.ThreatCheck == nil || body.ThreatCheck.Status != "KNOWN_THREAT" {
+		t.Fatalf("unexpected response: status=%d body=%+v", response.Code, body)
+	}
+	if body.RiskLevel != "YELLOW" {
+		t.Fatalf("external threat result changed community risk level to %q", body.RiskLevel)
+	}
+	if checker.calls != 1 || checker.hostname != "login-example.test" {
+		t.Fatalf("checker calls=%d hostname=%q", checker.calls, checker.hostname)
+	}
 }
 
 func (l *fakeLimiter) Allow(_ context.Context, key string, _ int, _ time.Duration) (bool, error) {
