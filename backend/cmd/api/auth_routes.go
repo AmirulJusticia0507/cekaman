@@ -11,7 +11,7 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-func registerAuthRoutes(mux *http.ServeMux, pool *pgxpool.Pool, redisClient *redis.Client, secureCookie bool) {
+func registerAuthRoutes(mux *http.ServeMux, pool *pgxpool.Pool, redisClient *redis.Client, secureCookie bool) *auth.GoogleHandler {
 	handler := auth.NewGoogleHandler(
 		os.Getenv("GOOGLE_CLIENT_ID"),
 		os.Getenv("GOOGLE_CLIENT_SECRET"),
@@ -22,6 +22,7 @@ func registerAuthRoutes(mux *http.ServeMux, pool *pgxpool.Pool, redisClient *red
 		auth.NewRedisSessions(redisClient),
 	)
 	handler.Register(mux)
+	return handler
 }
 
 func cookieSecure() bool {

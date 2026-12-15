@@ -228,6 +228,10 @@ func (h *GoogleHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (h *GoogleHandler) CurrentUser(r *http.Request) (User, error) {
+	return h.currentUser(r)
+}
+
 func (h *GoogleHandler) currentUser(r *http.Request) (User, error) {
 	cookie, err := r.Cookie(sessionCookie)
 	if err != nil || cookie.Value == "" {

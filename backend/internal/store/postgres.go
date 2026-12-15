@@ -3,14 +3,17 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/dispute"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/lookup"
 	"github.com/AmirulJusticia0507/cekaman/backend/internal/normalizer"
+	"github.com/AmirulJusticia0507/cekaman/backend/internal/report"
 	syncapi "github.com/AmirulJusticia0507/cekaman/backend/internal/sync"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -152,4 +155,63 @@ func (s *Postgres) CreateDispute(ctx context.Context, input dispute.CreateInput)
 	ticket.ProviderCode = input.Entity.ProviderCode
 	ticket.CreatedAt = ticket.CreatedAt.UTC()
 	return ticket, nil
+}
+
+func (s *Postgres) CreateReport(ctx context.Context, input report.CreateInput) (report.CreatedReport, error) {
+	evidenceJSON, err := json.Marshal(input.EvidenceURLs)
+	if err != nil {
+		return report.CreatedReport{}, fmt.Errorf("marshal evidence urls: %w", err)
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return report.CreatedReport{}, fmt.Errorf("begin report transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var entityID string
+	err = tx.QueryRow(ctx, `
+		INSERT INTO entities (entity_type, normalized_value, provider_code)
+		VALUES ($1, $2, $3)
+		ON CONFLICT (entity_type, provider_code, normalized_value)
+		DO UPDATE SET updated_at = entities.updated_at
+		RETURNING id::text
+	`, string(input.Entity.Type), input.Entity.NormalizedValue, nullableProvider(input.Entity.ProviderCode)).Scan(&entityID)
+	if err != nil {
+		return report.CreatedReport{}, fmt.Errorf("upsert reported entity: %w", err)
+	}
+
+	var incidentDate any
+	if input.IncidentDate != nil {
+		incidentDate = *input.IncidentDate
+	}
+
+	var created report.CreatedReport
+	err = tx.QueryRow(ctx, `
+		INSERT INTO scam_reports (
+			entity_id, reporter_user_id, incident_date, loss_amount,
+			scam_category, chronology, evidence_urls, moderation_status, evidence_verified
+		)
+		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7::jsonb, 'PENDING', FALSE)
+		RETURNING id::text, moderation_status, created_at
+	`, entityID, input.ReporterUserID, incidentDate, input.LossAmount, input.ScamCategory, input.Chronology, string(evidenceJSON)).Scan(
+		&created.ReportID, &created.ModerationStatus, &created.CreatedAt,
+	)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return report.CreatedReport{}, report.ErrDuplicateActiveReport
+		}
+		return report.CreatedReport{}, fmt.Errorf("insert scam report: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return report.CreatedReport{}, fmt.Errorf("commit report transaction: %w", err)
+	}
+
+	created.EntityType = input.Entity.Type
+	created.NormalizedValue = input.Entity.NormalizedValue
+	created.ProviderCode = input.Entity.ProviderCode
+	created.CreatedAt = created.CreatedAt.UTC()
+	return created, nil
 }
